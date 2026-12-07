@@ -276,9 +276,15 @@
       <span><kbd class="bg-slate-800 text-slate-200 px-1.5 py-0.5 rounded border border-slate-700 font-mono-num">C</kbd>/<kbd class="bg-slate-800 text-slate-200 px-1.5 py-0.5 rounded border border-slate-700 font-mono-num">Esc</kbd> クリア</span>
     </footer>
 
-    <!-- 制作者クレジット -->
-    <div class="text-center text-[10px] font-medium text-slate-500 tracking-wide pt-0.5">
-      Created by タニタニ (#4224) — WOS Arrival Timer
+    <!-- 注意書き＆制作者クレジット -->
+    <div class="mt-1 px-2 flex flex-col items-center gap-2.5 text-center">
+      <p class="text-[11px] leading-relaxed text-slate-400">
+        本ツールは着弾・出発時刻の計算を目的としています。カウントダウンや音声通知は補助機能であり、実際の着弾時刻とは誤差が生じる場合があります。
+      </p>
+      <div class="w-full border-t border-slate-800/80"></div>
+      <div class="text-[10px] font-medium text-slate-500 tracking-wide">
+        Created by タニタニ (#4224) — WOS Arrival Timer
+      </div>
     </div>
 
   </div>
@@ -639,6 +645,8 @@
 
       container.innerHTML = config.fields.map(f => {
         const isSelected = (activeField === f.key);
+        const validation = validateField(f.key);
+        const isInvalid = !validation.valid;
         let valHtml = '';
         let extraRightHtml = '';
 
@@ -646,11 +654,15 @@
           valHtml = formatHmsHtml(digitsStore[f.key]);
         } else if (f.type === 'yyyymmdd') {
           const parsed = parseCalcBaseDate(digitsStore[f.key]);
-          valHtml = `${parsed.yStr}<span class="text-xs font-semibold text-slate-400">/</span>${parsed.mStr}<span class="text-xs font-semibold text-slate-400">/</span>${parsed.dStr} <span class="text-xs sm:text-sm font-extrabold text-sky-400">(${parsed.weekday})</span>`;
+          const weekdayHtml = parsed.valid
+            ? `<span class="text-xs sm:text-sm font-extrabold text-sky-400">(${parsed.weekday})</span>`
+            : `<span class="text-xs sm:text-sm font-extrabold text-rose-400">(--)</span>`;
+          valHtml = `${parsed.yStr}<span class="text-xs font-semibold text-slate-400">/</span>${parsed.mStr}<span class="text-xs font-semibold text-slate-400">/</span>${parsed.dStr} ${weekdayHtml}`;
+          const pickerVal = parsed.valid ? `${parsed.yStr}-${parsed.mStr}-${parsed.dStr}` : getDefaultIsoDate();
           extraRightHtml = `
             <div class="relative flex items-center" onclick="openDatePicker(event)">
               <button type="button" title="カレンダーから選択" class="bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 text-xs px-1.5 py-0.5 rounded-md active:scale-95">📅</button>
-              <input id="calcDatePicker" type="date" value="${parsed.yStr}-${parsed.mStr}-${parsed.dStr}" onchange="handleDatePickerChange(this.value)" onclick="event.stopPropagation()" class="absolute inset-0 opacity-0 w-full h-full cursor-pointer">
+              <input id="calcDatePicker" type="date" value="${pickerVal}" onchange="handleDatePickerChange(this.value)" onclick="event.stopPropagation()" class="absolute inset-0 opacity-0 w-full h-full cursor-pointer">
             </div>
           `;
         } else if (f.type === 'hhmmss_ja') {
@@ -662,16 +674,34 @@
         }
 
         const spanClass = f.spanFull ? 'col-span-2' : '';
-        const borderClass = isSelected
-          ? 'bg-sky-950/60 border-sky-400 shadow-[0_0_12px_rgba(56,189,248,0.25)]'
-          : 'bg-slate-900 border-slate-800';
-        const labelColor = isSelected ? 'text-sky-400' : 'text-slate-400';
+        let borderClass = '';
+        let labelColor = '';
+
+        if (isInvalid) {
+          borderClass = isSelected
+            ? 'bg-rose-950/60 border-rose-500 shadow-[0_0_12px_rgba(244,63,94,0.35)]'
+            : 'bg-rose-950/40 border-rose-500';
+          labelColor = 'text-rose-400';
+        } else if (isSelected) {
+          borderClass = 'bg-sky-950/60 border-sky-400 shadow-[0_0_12px_rgba(56,189,248,0.25)]';
+          labelColor = 'text-sky-400';
+        } else {
+          borderClass = 'bg-slate-900 border-slate-800';
+          labelColor = 'text-slate-400';
+        }
+
+        const invalidBadge = isInvalid
+          ? `<span class="bg-rose-500/20 text-rose-300 border border-rose-500/50 text-[9px] px-1 py-0.2 rounded">${validation.reason}</span>`
+          : '';
 
         return `
           <div onclick="selectField('${f.key}')" class="${spanClass} ${borderClass} border-2 rounded-xl px-2.5 py-2 cursor-pointer transition-all flex flex-col justify-center">
-            <div class="flex justify-between items-center text-[11px] font-bold ${labelColor} mb-0.5">
-              <span>${f.label}</span>
-              <div class="flex items-center gap-1.5">
+            <div class="flex justify-between items-center text-[11px] font-bold ${labelColor} mb-0.5 gap-1">
+              <div class="flex items-center gap-1 truncate">
+                <span>${f.label}</span>
+                ${invalidBadge}
+              </div>
+              <div class="flex items-center gap-1.5 shrink-0">
                 ${extraRightHtml}
                 <span class="text-[9px]">${isSelected ? '●' : ''}</span>
               </div>
@@ -682,6 +712,59 @@
           </div>
         `;
       }).join('');
+    }
+
+    // --- 厳密な入力バリデーション（暗黙補正なし） ---
+    function getDefaultIsoDate() {
+      const d = getDefaultUtcYmdDigits();
+      return `${d.slice(0, 4)}-${d.slice(4, 6)}-${d.slice(6, 8)}`;
+    }
+
+    function validateField(fieldKey) {
+      const digits = digitsStore[fieldKey] || '';
+
+      if (fieldKey === 'calcBaseDate') {
+        const parsed = parseCalcBaseDate(digits);
+        return parsed.valid ? { valid: true } : { valid: false, reason: '不正な日付' };
+      }
+
+      if (fieldKey === 'targetUtc' || fieldKey === 'calcBaseUtc') {
+        if (!digits) return { valid: true };
+        const padded = digits.padStart(6, '0');
+        const hh = parseInt(padded.slice(0, 2), 10);
+        const mm = parseInt(padded.slice(2, 4), 10);
+        const ss = parseInt(padded.slice(4, 6), 10);
+        if (hh > 23 || mm > 59 || ss > 59) {
+          return { valid: false, reason: '不正な時刻' };
+        }
+        return { valid: true };
+      }
+
+      if (fieldKey === 'calcDelta') {
+        if (!digits) return { valid: true };
+        const padded = digits.padStart(8, '0');
+        const hh = parseInt(padded.slice(2, 4), 10);
+        const mm = parseInt(padded.slice(4, 6), 10);
+        const ss = parseInt(padded.slice(6, 8), 10);
+        if (hh > 23 || mm > 59 || ss > 59) {
+          return { valid: false, reason: '不正な時間' };
+        }
+        return { valid: true };
+      }
+
+      // mmss系（rallyWait, enemyMarch, enemyRemain, selfMarch）
+      if (!digits) return { valid: true };
+      const padded = digits.padStart(4, '0');
+      const secs = parseInt(padded.slice(2, 4), 10);
+      if (secs > 59) {
+        return { valid: false, reason: '秒は00〜59' };
+      }
+      return { valid: true };
+    }
+
+    function hasInvalidFieldInCurrentMode() {
+      const fields = MODES[currentMode].fields;
+      return fields.some(f => !validateField(f.key).valid);
     }
 
     // --- メインタイマー処理（100ms間隔） ---
@@ -697,6 +780,21 @@
       // ④ 時間計算モードの場合は専用計算を実行
       if (currentMode === 'calc') {
         updateTimeCalculator();
+        return;
+      }
+
+      // 現在のモードに不正な入力がある場合は計算結果を無効化
+      if (hasInvalidFieldInCurrentMode() && !isLocked) {
+        document.getElementById('arrivalUtc').textContent = '--:--:--';
+        document.getElementById('selfSecLabel').textContent = '--';
+        document.getElementById('departUtc').textContent = '--:--:--';
+        const cdBox = document.getElementById('countdownBox');
+        const cdStatus = document.getElementById('cdStatus');
+        const cdTimer = document.getElementById('cdTimer');
+        cdBox.className = 'bg-rose-950/50 border border-rose-500/80 rounded-xl px-3 py-2 flex justify-between items-center';
+        cdStatus.textContent = '入力エラー';
+        cdTimer.className = 'font-mono-num text-sm sm:text-base font-black text-rose-400';
+        cdTimer.textContent = '正しい時間を入力してください';
         return;
       }
 
@@ -766,16 +864,16 @@
           const diffMs = departMs - nowMs;
           const remainSec = Math.ceil(diffMs / 1000);
 
-          if (remainSec < 0) {
+          if (diffMs < -500) {
             cdBox.className = 'bg-rose-950/60 border border-rose-500 rounded-xl px-3 py-2 flex justify-between items-center';
             cdStatus.textContent = '警告';
             cdTimer.className = 'font-mono-num text-sm sm:text-base font-black text-rose-400';
             cdTimer.textContent = '出発時間を過ぎています';
-          } else if (remainSec === 0) {
+          } else if (diffMs <= 80) {
             cdBox.className = 'bg-rose-950/80 border border-rose-500 rounded-xl px-3 py-2 flex justify-between items-center';
             cdStatus.textContent = 'タイミング！';
             cdTimer.className = 'font-mono-num text-xl sm:text-2xl font-black text-rose-400';
-            cdTimer.textContent = '出発！！ (0秒)';
+            cdTimer.textContent = '出発！！ (0.0秒)';
             if (isLocked) triggerVoiceOrBeep(0);
           } else {
             if (remainSec <= 10) {
@@ -797,7 +895,15 @@
             }
 
             if (isLocked) {
-              triggerVoiceOrBeep(remainSec);
+              // 30秒前・10秒前は従来通り、ラスト5秒は「5.0s / 4.0s / 3.0s / 2.0s / 1.0s」のジャスト瞬間に鳴らす
+              if (remainSec === 30 || remainSec === 10) {
+                triggerVoiceOrBeep(remainSec);
+              } else if (diffMs <= 5080) {
+                const exactSec = Math.round(diffMs / 1000);
+                if (exactSec >= 1 && exactSec <= 5 && Math.abs(diffMs - exactSec * 1000) <= 80) {
+                  triggerVoiceOrBeep(exactSec);
+                }
+              }
             }
           }
         }
@@ -810,25 +916,39 @@
     // --- ④ 時間計算モードロジック ---
     function parseCalcBaseDate(digits) {
       const defDigits = getDefaultUtcYmdDigits();
-      const raw = (digits || '').padStart(8, '0');
-      // 入力途中の桁でも破綻しないよう未入力部分はデフォルト年月日で補完
       const len = (digits || '').length;
       const merged = defDigits.slice(0, Math.max(0, 8 - len)) + (digits || '').slice(-8);
 
-      const year = Math.max(1970, Math.min(2099, parseInt(merged.slice(0, 4), 10) || parseInt(defDigits.slice(0, 4), 10)));
-      const month = Math.max(1, Math.min(12, parseInt(merged.slice(4, 6), 10) || 1));
-      const maxDay = new Date(Date.UTC(year, month, 0)).getUTCDate();
-      const day = Math.max(1, Math.min(maxDay, parseInt(merged.slice(6, 8), 10) || 1));
+      const yStr = merged.slice(0, 4);
+      const mStr = merged.slice(4, 6);
+      const dStr = merged.slice(6, 8);
 
-      const dt = new Date(Date.UTC(year, month - 1, day, 0, 0, 0));
+      const year = parseInt(yStr, 10);
+      const month = parseInt(mStr, 10);
+      const day = parseInt(dStr, 10);
+
+      // 存在しない年月日（月が1〜12以外、日が1〜月末以外、年が0など）は補正せず invalid とする
+      const isMonthValid = !isNaN(month) && month >= 1 && month <= 12;
+      const maxDay = isMonthValid ? new Date(Date.UTC(year, month, 0)).getUTCDate() : 0;
+      const isDayValid = !isNaN(day) && day >= 1 && day <= maxDay;
+      const isYearValid = !isNaN(year) && year >= 1970 && year <= 2099;
+      const valid = isYearValid && isMonthValid && isDayValid;
+
+      let weekday = '--';
+      if (valid) {
+        const dt = new Date(Date.UTC(year, month - 1, day, 0, 0, 0));
+        weekday = WEEKDAYS_JA[dt.getUTCDay()];
+      }
+
       return {
+        valid,
         year,
         month,
         day,
-        yStr: String(year).padStart(4, '0'),
-        mStr: String(month).padStart(2, '0'),
-        dStr: String(day).padStart(2, '0'),
-        weekday: WEEKDAYS_JA[dt.getUTCDay()]
+        yStr,
+        mStr,
+        dStr,
+        weekday
       };
     }
 
@@ -836,17 +956,28 @@
       const dInfo = parseCalcBaseDate(digitsStore.calcBaseDate);
 
       const basePadded = (digitsStore.calcBaseUtc || '').padStart(6, '0');
-      const baseH = Math.min(23, parseInt(basePadded.slice(0, 2), 10));
-      const baseM = Math.min(59, parseInt(basePadded.slice(2, 4), 10));
-      const baseS = Math.min(59, parseInt(basePadded.slice(4, 6), 10));
-
-      const baseUtcMs = Date.UTC(dInfo.year, dInfo.month - 1, dInfo.day, baseH, baseM, baseS, 0);
+      const baseH = parseInt(basePadded.slice(0, 2), 10);
+      const baseM = parseInt(basePadded.slice(2, 4), 10);
+      const baseS = parseInt(basePadded.slice(4, 6), 10);
 
       const deltaPadded = (digitsStore.calcDelta || '').padStart(8, '0');
       const dDay = parseInt(deltaPadded.slice(0, 2), 10);
       const dH = parseInt(deltaPadded.slice(2, 4), 10);
       const dM = parseInt(deltaPadded.slice(4, 6), 10);
       const dS = parseInt(deltaPadded.slice(6, 8), 10);
+
+      // 不正な入力が1つでもあれば計算結果を無効化
+      if (hasInvalidFieldInCurrentMode() || !dInfo.valid) {
+        document.getElementById('calcDeltaLabelMinus').textContent = '入力エラー（無効）';
+        document.getElementById('calcDeltaLabelPlus').textContent = '入力エラー（無効）';
+        document.getElementById('calcMinusUtc').textContent = '----/--/--(--) --:--:--';
+        document.getElementById('calcMinusJst').textContent = '----/--/--(--) --:--:--';
+        document.getElementById('calcPlusUtc').textContent = '----/--/--(--) --:--:--';
+        document.getElementById('calcPlusJst').textContent = '----/--/--(--) --:--:--';
+        return;
+      }
+
+      const baseUtcMs = Date.UTC(dInfo.year, dInfo.month - 1, dInfo.day, baseH, baseM, baseS, 0);
       const deltaMs = ((dDay * 86400) + (dH * 3600) + (dM * 60) + dS) * 1000;
 
       document.getElementById('calcDeltaLabelMinus').textContent = `${dDay}日${dH}時間${dM}分${dS}秒前`;
@@ -876,6 +1007,10 @@
 
     function copyCalcResult(direction) {
       const utcText = document.getElementById(direction === 'minus' ? 'calcMinusUtc' : 'calcPlusUtc').textContent;
+      if (utcText.startsWith('----')) {
+        showToast('入力エラーがあるためコピーできません');
+        return;
+      }
       const jstText = document.getElementById(direction === 'minus' ? 'calcMinusJst' : 'calcPlusJst').textContent;
       const copyStr = `${utcText} (UTC) / ${jstText} (JST)`;
 
@@ -898,9 +1033,10 @@
     function parseTargetUtcToMs(digits, nowDate) {
       if (!digits) return null;
       const padded = digits.padStart(6, '0');
-      const hh = Math.min(23, parseInt(padded.slice(0, 2), 10));
-      const mm = Math.min(59, parseInt(padded.slice(2, 4), 10));
-      const ss = Math.min(59, parseInt(padded.slice(4, 6), 10));
+      const hh = parseInt(padded.slice(0, 2), 10);
+      const mm = parseInt(padded.slice(2, 4), 10);
+      const ss = parseInt(padded.slice(4, 6), 10);
+      if (hh > 23 || mm > 59 || ss > 59) return null;
 
       const target = new Date(Date.UTC(
         nowDate.getUTCFullYear(),
@@ -953,8 +1089,10 @@
     }
 
     function playBeep(freq = 660, duration = 0.1) {
-      if (!audioEnabled || !audioCtx) return;
+      if (!audioEnabled) return;
       try {
+        unlockAudio();
+        if (!audioCtx) return;
         const osc = audioCtx.createOscillator();
         const gain = audioCtx.createGain();
         osc.type = 'sine';
@@ -1046,6 +1184,11 @@
     function toggleLockTimer() {
       if (isLocked) {
         resetLock();
+        return;
+      }
+
+      if (hasInvalidFieldInCurrentMode()) {
+        showToast('不正な時間入力があるため確定できません');
         return;
       }
 
