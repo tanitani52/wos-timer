@@ -1,0 +1,767 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <meta name="theme-color" content="#0f172a">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="WOS着弾タイマー">
+  <title>ホワサバ 着弾タイマー</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@500;600;700;800;900&family=JetBrains+Mono:wght@600;700;800&display=swap" rel="stylesheet">
+  <style>
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background-color: #080e1a;
+      color: #f8fafc;
+      min-height: 100dvh;
+      overflow-x: hidden;
+      transition: background-color 0.15s ease;
+    }
+
+    body.flash-launch {
+      background-color: #450a0a;
+    }
+
+    .font-mono-num {
+      font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-variant-numeric: tabular-nums;
+    }
+
+    @keyframes pulse-dot {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.35; transform: scale(0.85); }
+    }
+
+    .live-dot {
+      animation: pulse-dot 1.4s infinite ease-in-out;
+    }
+
+    .key-btn:active {
+      transform: scale(0.95);
+    }
+  </style>
+</head>
+<body class="flex flex-col items-center px-2.5 pt-2 pb-3">
+
+  <!-- トースト通知 -->
+  <div id="toast" class="fixed top-3 left-1/2 -translate-x-1/2 -translate-y-20 bg-sky-400 text-slate-950 font-extrabold text-xs px-4 py-2 rounded-full shadow-lg transition-transform duration-200 z-50 pointer-events-none">
+    コピーしました
+  </div>
+
+  <div class="w-full max-w-md flex flex-col gap-2 flex-1">
+
+    <!-- 1. トップヘッダー -->
+    <header class="flex justify-between items-center px-0.5">
+      <div class="flex items-center gap-2">
+        <span class="bg-gradient-to-br from-sky-500 to-cyan-300 text-slate-950 text-[10px] font-black px-1.5 py-0.5 rounded-md tracking-wider shadow-sm">
+          WOS
+        </span>
+        <h1 class="text-sm sm:text-base font-extrabold tracking-tight text-slate-100">
+          ホワサバ 着弾タイマー
+        </h1>
+      </div>
+
+      <button id="audioToggleBtn" onclick="toggleAudio()" class="flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold border border-slate-700 bg-slate-800/90 text-slate-400 transition-all active:scale-95">
+        <span id="audioIcon">🔇</span>
+        <span id="audioText">音声OFF</span>
+      </button>
+    </header>
+
+    <!-- 2. リアルタイムUTC & JST時計パネル -->
+    <section class="bg-gradient-to-br from-slate-900 to-slate-950 border border-slate-800 rounded-2xl px-3.5 py-2.5 flex justify-between items-center shadow-md">
+      <div class="flex flex-col">
+        <div class="flex items-center gap-1.5 text-[11px] font-bold text-sky-400 tracking-wider">
+          <span class="w-2 h-2 rounded-full bg-emerald-400 live-dot inline-block"></span>
+          <span>SERVER TIME (UTC)</span>
+        </div>
+        <div id="utcClock" class="font-mono-num text-3xl sm:text-4xl font-extrabold text-white tracking-wider leading-tight mt-0.5">
+          00:00:00
+        </div>
+      </div>
+
+      <div class="flex flex-col items-end">
+        <span class="text-[10px] font-semibold text-slate-400">日本時間 (JST)</span>
+        <span id="jstClock" class="font-mono-num text-sm font-bold text-slate-300 mt-0.5">
+          00:00:00
+        </span>
+      </div>
+    </section>
+
+    <!-- 3. 3モード切替タブ -->
+    <nav class="grid grid-cols-3 bg-slate-950 border border-slate-800 rounded-xl p-1 gap-1">
+      <button id="modeBtnRally" onclick="switchMode('rally')" class="py-2 px-1 rounded-lg text-xs font-extrabold transition-all bg-sky-400 text-slate-950 shadow">
+        ① 差し込み
+      </button>
+      <button id="modeBtnTarget" onclick="switchMode('target')" class="py-2 px-1 rounded-lg text-xs font-extrabold transition-all text-slate-400 hover:text-slate-200">
+        ② 着弾時刻指定
+      </button>
+      <button id="modeBtnAround" onclick="switchMode('around')" class="py-2 px-1 rounded-lg text-xs font-extrabold transition-all text-slate-400 hover:text-slate-200">
+        ③ 敵行軍の前後
+      </button>
+    </nav>
+
+    <!-- 4. 入力ボックス群（動的描画） -->
+    <section id="inputsContainer" class="grid grid-cols-3 gap-1.5"></section>
+
+    <!-- 5. 着弾ズレ調整（オフセット）バー -->
+    <section class="bg-slate-900/90 border border-slate-800 rounded-xl px-2.5 py-1.5 flex items-center justify-between gap-2">
+      <div class="flex flex-col min-w-[78px]">
+        <span class="text-[10px] font-bold text-slate-400">着弾ズレ調整</span>
+        <span id="offsetBadge" class="text-xs font-extrabold text-sky-400">同時 (0秒)</span>
+      </div>
+
+      <div class="grid grid-cols-5 gap-1 flex-1">
+        <button data-offset="-2" onclick="setOffset(-2)" class="offset-btn py-1.5 rounded-lg text-xs font-bold bg-slate-800 border border-slate-700 text-slate-200 transition-all active:scale-95">-2秒</button>
+        <button data-offset="-1" onclick="setOffset(-1)" class="offset-btn py-1.5 rounded-lg text-xs font-bold bg-slate-800 border border-slate-700 text-slate-200 transition-all active:scale-95">-1秒</button>
+        <button data-offset="0" onclick="setOffset(0)" class="offset-btn py-1.5 rounded-lg text-xs font-extrabold bg-sky-400 border border-sky-400 text-slate-950 transition-all active:scale-95">0秒</button>
+        <button data-offset="1" onclick="setOffset(1)" class="offset-btn py-1.5 rounded-lg text-xs font-bold bg-slate-800 border border-slate-700 text-slate-200 transition-all active:scale-95">+1秒</button>
+        <button data-offset="2" onclick="setOffset(2)" class="offset-btn py-1.5 rounded-lg text-xs font-bold bg-slate-800 border border-slate-700 text-slate-200 transition-all active:scale-95">+2秒</button>
+      </div>
+    </section>
+
+    <!-- 6. 計算結果＆同時着弾カウントダウンカード -->
+    <section class="bg-slate-900 border border-slate-800 rounded-2xl p-3 flex flex-col gap-2 shadow-md">
+      <!-- 目標着弾時刻 -->
+      <div class="flex justify-between items-center">
+        <div>
+          <div class="flex items-center gap-1.5 text-[11px] font-bold text-slate-400">
+            <span id="targetLabel">目標着弾 (UTC)</span>
+            <span id="resultOffsetTag" class="hidden bg-amber-500/20 text-amber-400 border border-amber-500/40 text-[10px] px-1.5 py-0.2 rounded"></span>
+          </div>
+          <div id="arrivalUtc" class="font-mono-num text-2xl sm:text-3xl font-extrabold text-sky-400 tracking-wider leading-tight mt-0.5">
+            --:--:--
+          </div>
+        </div>
+
+        <button id="copyBtn" onclick="copyArrivalTime()" class="bg-sky-400 hover:bg-sky-300 text-slate-950 font-extrabold text-xs px-3 py-2 rounded-xl shadow transition-all active:scale-95">
+          📋 コピー
+        </button>
+      </div>
+
+      <!-- 同時着弾カウントダウンパネル -->
+      <div id="syncPanel" class="border-t border-dashed border-slate-800 pt-2 flex flex-col gap-2">
+        <div class="flex justify-between items-center text-xs text-slate-400">
+          <span>あなたの出発 (UTC): <strong id="departUtc" class="font-mono-num text-sm text-white">--:--:--</strong></span>
+          <span>自分行軍: <strong id="selfSecLabel" class="text-slate-200">0秒</strong></span>
+        </div>
+
+        <div id="countdownBox" class="bg-slate-950/90 border border-slate-800 rounded-xl px-3 py-2 flex justify-between items-center transition-colors">
+          <span id="cdStatus" class="text-xs font-bold text-amber-400">出発まであと</span>
+          <span id="cdTimer" class="font-mono-num text-xl sm:text-2xl font-black text-white">00:00 (0秒)</span>
+        </div>
+
+        <div class="grid grid-cols-12 gap-2">
+          <button id="lockBtn" onclick="toggleLockTimer()" class="col-span-8 bg-gradient-to-r from-sky-500 to-cyan-400 text-slate-950 font-extrabold text-xs sm:text-sm py-2.5 px-2 rounded-xl shadow transition-all active:scale-95">
+            ⏱️ 時刻を確定してカウント開始
+          </button>
+          <button onclick="resetAllCurrentMode()" class="col-span-4 bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 font-bold text-xs py-2.5 rounded-xl transition-all active:scale-95">
+            リセット
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- 7. 電卓式カスタムテンキー -->
+    <section class="grid grid-cols-3 gap-1.5 mt-auto pt-0.5">
+      <button onclick="pressDigit('1')" class="key-btn bg-slate-800/95 border border-slate-700/70 rounded-xl py-2.5 text-xl font-bold text-white shadow">1</button>
+      <button onclick="pressDigit('2')" class="key-btn bg-slate-800/95 border border-slate-700/70 rounded-xl py-2.5 text-xl font-bold text-white shadow">2</button>
+      <button onclick="pressDigit('3')" class="key-btn bg-slate-800/95 border border-slate-700/70 rounded-xl py-2.5 text-xl font-bold text-white shadow">3</button>
+      <button onclick="pressDigit('4')" class="key-btn bg-slate-800/95 border border-slate-700/70 rounded-xl py-2.5 text-xl font-bold text-white shadow">4</button>
+      <button onclick="pressDigit('5')" class="key-btn bg-slate-800/95 border border-slate-700/70 rounded-xl py-2.5 text-xl font-bold text-white shadow">5</button>
+      <button onclick="pressDigit('6')" class="key-btn bg-slate-800/95 border border-slate-700/70 rounded-xl py-2.5 text-xl font-bold text-white shadow">6</button>
+      <button onclick="pressDigit('7')" class="key-btn bg-slate-800/95 border border-slate-700/70 rounded-xl py-2.5 text-xl font-bold text-white shadow">7</button>
+      <button onclick="pressDigit('8')" class="key-btn bg-slate-800/95 border border-slate-700/70 rounded-xl py-2.5 text-xl font-bold text-white shadow">8</button>
+      <button onclick="pressDigit('9')" class="key-btn bg-slate-800/95 border border-slate-700/70 rounded-xl py-2.5 text-xl font-bold text-white shadow">9</button>
+      <button onclick="clearActiveField()" class="key-btn bg-slate-900 border border-slate-800 rounded-xl py-2.5 text-xs font-extrabold text-rose-400 shadow">クリア (C)</button>
+      <button onclick="pressDigit('0')" class="key-btn bg-slate-800/95 border border-slate-700/70 rounded-xl py-2.5 text-xl font-bold text-white shadow">0</button>
+      <button onclick="backspaceDigit()" class="key-btn bg-slate-900 border border-slate-800 rounded-xl py-2.5 text-xs font-extrabold text-amber-400 shadow">1文字消す (⌫)</button>
+    </section>
+
+  </div>
+
+  <script>
+    // --- モード定義（使用頻度順） ---
+    const MODES = {
+      rally: {
+        colsClass: 'grid-cols-3',
+        fields: [
+          { key: 'rallyWait', label: '集結残り', type: 'mmss', maxLen: 4 },
+          { key: 'allyMarch', label: '味方行軍', type: 'mmss', maxLen: 4 },
+          { key: 'selfMarch', label: '自分行軍', type: 'mmss', maxLen: 4 }
+        ]
+      },
+      target: {
+        colsClass: 'grid-cols-2',
+        fields: [
+          { key: 'targetUtc', label: '指定UTC (時分秒)', type: 'hhmmss', maxLen: 6 },
+          { key: 'selfMarch', label: '自分行軍', type: 'mmss', maxLen: 4 }
+        ]
+      },
+      around: {
+        colsClass: 'grid-cols-2',
+        fields: [
+          { key: 'enemyRemain', label: '敵の残り', type: 'mmss', maxLen: 4 },
+          { key: 'selfMarch', label: '自分行軍', type: 'mmss', maxLen: 4 }
+        ]
+      }
+    };
+
+    // --- アプリ状態管理 ---
+    let currentMode = 'rally'; // 'rally' | 'target' | 'around'
+    let activeField = 'rallyWait';
+    let offsetSec = 0; // -2, -1, 0, 1, 2
+
+    // 入力数字ストア（自分行軍はタブ切り替え時も保持）
+    let digitsStore = {
+      rallyWait: '',
+      allyMarch: '',
+      targetUtc: '',
+      enemyRemain: '',
+      selfMarch: ''
+    };
+
+    // ロック状態（確定した基準目標着弾UNIXミリ秒）
+    let isLocked = false;
+    let lockedBaseTargetMs = null;
+
+    // 音声・ビープ音制御
+    let audioEnabled = false;
+    let audioCtx = null;
+    let lastSpokenSec = null;
+
+    // --- 初期化 ---
+    function init() {
+      renderInputs();
+      updateOffsetUI();
+      tick();
+      setInterval(tick, 100);
+    }
+
+    // --- モード切り替え ---
+    function switchMode(mode) {
+      currentMode = mode;
+      resetLock();
+
+      const tabMap = {
+        rally: 'modeBtnRally',
+        target: 'modeBtnTarget',
+        around: 'modeBtnAround'
+      };
+
+      Object.keys(tabMap).forEach(key => {
+        const btn = document.getElementById(tabMap[key]);
+        if (key === mode) {
+          btn.className = 'py-2 px-1 rounded-lg text-xs font-extrabold transition-all bg-sky-400 text-slate-950 shadow';
+        } else {
+          btn.className = 'py-2 px-1 rounded-lg text-xs font-extrabold transition-all text-slate-400 hover:text-slate-200';
+        }
+      });
+
+      activeField = MODES[mode].fields[0].key;
+      renderInputs();
+      tick();
+    }
+
+    function selectField(fieldKey) {
+      activeField = fieldKey;
+      renderInputs();
+    }
+
+    // --- オフセット（着弾ズレ調整） ---
+    function setOffset(sec) {
+      offsetSec = sec;
+      lastSpokenSec = null;
+      updateOffsetUI();
+      tick();
+    }
+
+    function updateOffsetUI() {
+      const badge = document.getElementById('offsetBadge');
+      const resultTag = document.getElementById('resultOffsetTag');
+
+      if (offsetSec === 0) {
+        badge.textContent = '同時 (0秒)';
+        badge.className = 'text-xs font-extrabold text-sky-400';
+        resultTag.classList.add('hidden');
+      } else if (offsetSec < 0) {
+        const abs = Math.abs(offsetSec);
+        badge.textContent = `${abs}秒前着弾`;
+        badge.className = 'text-xs font-extrabold text-amber-400';
+        resultTag.textContent = `${abs}秒前`;
+        resultTag.classList.remove('hidden');
+      } else {
+        badge.textContent = `${offsetSec}秒後着弾`;
+        badge.className = 'text-xs font-extrabold text-amber-400';
+        resultTag.textContent = `+${offsetSec}秒後`;
+        resultTag.classList.remove('hidden');
+      }
+
+      document.querySelectorAll('.offset-btn').forEach(btn => {
+        const val = parseInt(btn.getAttribute('data-offset'), 10);
+        if (val === offsetSec) {
+          if (val === 0) {
+            btn.className = 'offset-btn py-1.5 rounded-lg text-xs font-extrabold bg-sky-400 border border-sky-400 text-slate-950 transition-all active:scale-95';
+          } else {
+            btn.className = 'offset-btn py-1.5 rounded-lg text-xs font-extrabold bg-amber-400 border border-amber-400 text-slate-950 transition-all active:scale-95';
+          }
+        } else {
+          btn.className = 'offset-btn py-1.5 rounded-lg text-xs font-bold bg-slate-800 border border-slate-700 text-slate-200 transition-all active:scale-95';
+        }
+      });
+    }
+
+    // --- 入力フィールド描画 ---
+    function renderInputs() {
+      const container = document.getElementById('inputsContainer');
+      const config = MODES[currentMode];
+      container.className = `grid ${config.colsClass} gap-1.5`;
+
+      container.innerHTML = config.fields.map(f => {
+        const isSelected = (activeField === f.key);
+        const valHtml = f.type === 'hhmmss'
+          ? formatHmsHtml(digitsStore[f.key])
+          : formatMmssHtml(digitsStore[f.key]);
+
+        const borderClass = isSelected
+          ? 'bg-sky-950/60 border-sky-400 shadow-[0_0_12px_rgba(56,189,248,0.25)]'
+          : 'bg-slate-900 border-slate-800';
+        const labelColor = isSelected ? 'text-sky-400' : 'text-slate-400';
+
+        return `
+          <div onclick="selectField('${f.key}')" class="${borderClass} border-2 rounded-xl px-2.5 py-2 cursor-pointer transition-all flex flex-col justify-center">
+            <div class="flex justify-between items-center text-[11px] font-bold ${labelColor} mb-0.5">
+              <span>${f.label}</span>
+              <span class="text-[9px]">${isSelected ? '●' : ''}</span>
+            </div>
+            <div class="font-mono-num text-lg sm:text-xl font-extrabold text-white tracking-tight">
+              ${valHtml}
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    // --- メインタイマー処理（100ms間隔） ---
+    function tick() {
+      const now = new Date();
+      const nowMs = now.getTime();
+
+      // 1. UTC & JST時計更新
+      document.getElementById('utcClock').textContent = formatUtc(now);
+      document.getElementById('jstClock').textContent = formatJst(now);
+
+      // 2. 基準目標着弾時刻（オフセット0秒時点）の算出
+      const selfSec = parseMmssToSeconds(digitsStore.selfMarch);
+      let baseTargetMs = null;
+      let hasValidTarget = false;
+
+      if (isLocked && lockedBaseTargetMs !== null) {
+        baseTargetMs = lockedBaseTargetMs;
+        hasValidTarget = true;
+      } else {
+        if (currentMode === 'rally') {
+          const totalWait = parseMmssToSeconds(digitsStore.rallyWait) + parseMmssToSeconds(digitsStore.allyMarch);
+          baseTargetMs = nowMs + totalWait * 1000;
+          hasValidTarget = totalWait > 0;
+        } else if (currentMode === 'target') {
+          const parsedTarget = parseTargetUtcToMs(digitsStore.targetUtc, now);
+          if (parsedTarget !== null) {
+            baseTargetMs = parsedTarget;
+            hasValidTarget = true;
+          } else {
+            baseTargetMs = nowMs;
+          }
+        } else if (currentMode === 'around') {
+          const enemySec = parseMmssToSeconds(digitsStore.enemyRemain);
+          baseTargetMs = nowMs + enemySec * 1000;
+          hasValidTarget = enemySec > 0;
+        }
+      }
+
+      // オフセット反映後の最終目標着弾時刻＆自分の出発時刻
+      const finalTargetMs = baseTargetMs + offsetSec * 1000;
+      const departMs = finalTargetMs - selfSec * 1000;
+
+      // 目標着弾UTC表示
+      const arrivalEl = document.getElementById('arrivalUtc');
+      if (currentMode === 'target' && !digitsStore.targetUtc && !isLocked) {
+        arrivalEl.textContent = '--:--:--';
+      } else {
+        arrivalEl.textContent = formatUtc(new Date(finalTargetMs));
+      }
+
+      // 3. 同時着弾・出発カウントダウンパネル制御
+      // 「③ 敵行軍の前後」で自分行軍が0かつ未ロック時は着弾時刻の共有専用表示
+      const showSyncPanel = !(currentMode === 'around' && selfSec === 0 && !isLocked);
+      const syncPanel = document.getElementById('syncPanel');
+
+      if (showSyncPanel) {
+        syncPanel.classList.remove('hidden');
+        document.getElementById('targetLabel').textContent = '目標着弾 (UTC)';
+        document.getElementById('selfSecLabel').textContent = formatDurationText(selfSec);
+
+        const cdBox = document.getElementById('countdownBox');
+        const cdStatus = document.getElementById('cdStatus');
+        const cdTimer = document.getElementById('cdTimer');
+
+        if (currentMode === 'target' && !digitsStore.targetUtc && !isLocked) {
+          document.getElementById('departUtc').textContent = '--:--:--';
+          cdStatus.textContent = '指定UTCを入力してください';
+          cdTimer.textContent = '--:--';
+          cdBox.className = 'bg-slate-950/90 border border-slate-800 rounded-xl px-3 py-2 flex justify-between items-center';
+          cdTimer.className = 'font-mono-num text-xl sm:text-2xl font-black text-white';
+        } else {
+          document.getElementById('departUtc').textContent = formatUtc(new Date(departMs));
+
+          const diffMs = departMs - nowMs;
+          const remainSec = Math.ceil(diffMs / 1000);
+
+          if (remainSec < 0) {
+            cdBox.className = 'bg-rose-950/60 border border-rose-500 rounded-xl px-3 py-2 flex justify-between items-center';
+            cdStatus.textContent = '警告';
+            cdTimer.className = 'font-mono-num text-sm sm:text-base font-black text-rose-400';
+            cdTimer.textContent = '出発時間を過ぎています';
+          } else if (remainSec === 0) {
+            cdBox.className = 'bg-rose-950/80 border border-rose-500 rounded-xl px-3 py-2 flex justify-between items-center';
+            cdStatus.textContent = 'タイミング！';
+            cdTimer.className = 'font-mono-num text-xl sm:text-2xl font-black text-rose-400';
+            cdTimer.textContent = '出発！！ (0秒)';
+            if (isLocked) triggerVoiceOrBeep(0);
+          } else {
+            if (remainSec <= 10) {
+              cdBox.className = 'bg-amber-950/40 border border-amber-500 rounded-xl px-3 py-2 flex justify-between items-center';
+            } else {
+              cdBox.className = 'bg-slate-950/90 border border-slate-800 rounded-xl px-3 py-2 flex justify-between items-center';
+            }
+            cdTimer.className = 'font-mono-num text-xl sm:text-2xl font-black text-white';
+
+            const isCounting = isLocked || (currentMode === 'target' && hasValidTarget);
+            cdStatus.textContent = isCounting ? '出発まであと' : '出発まであと（仮計算）';
+            cdTimer.textContent = `${formatSecondsToMmss(remainSec)} (${remainSec}秒)`;
+
+            if (isLocked) {
+              triggerVoiceOrBeep(remainSec);
+            }
+          }
+        }
+      } else {
+        syncPanel.classList.add('hidden');
+        document.getElementById('targetLabel').textContent = '敵の着弾・帰還 (UTC)';
+      }
+    }
+
+    // --- 指定UTC (HHMMSS) から UNIXミリ秒を算出（日跨ぎ自動対応） ---
+    function parseTargetUtcToMs(digits, nowDate) {
+      if (!digits) return null;
+      const padded = digits.padStart(6, '0');
+      const hh = Math.min(23, parseInt(padded.slice(0, 2), 10));
+      const mm = Math.min(59, parseInt(padded.slice(2, 4), 10));
+      const ss = Math.min(59, parseInt(padded.slice(4, 6), 10));
+
+      const target = new Date(Date.UTC(
+        nowDate.getUTCFullYear(),
+        nowDate.getUTCMonth(),
+        nowDate.getUTCDate(),
+        hh, mm, ss, 0
+      ));
+
+      if (target.getTime() < nowDate.getTime() - 3600 * 1000) {
+        target.setUTCDate(target.getUTCDate() + 1);
+      }
+      return target.getTime();
+    }
+
+    // --- 音声＆Web Audioビープ制御 ---
+    function toggleAudio() {
+      audioEnabled = !audioEnabled;
+      const btn = document.getElementById('audioToggleBtn');
+      const icon = document.getElementById('audioIcon');
+      const text = document.getElementById('audioText');
+
+      if (audioEnabled) {
+        btn.className = 'flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold border border-sky-400 bg-sky-500/20 text-sky-300 shadow-[0_0_12px_rgba(56,189,248,0.3)] transition-all active:scale-95';
+        icon.textContent = '🔊';
+        text.textContent = '音声ON';
+        unlockAudio();
+        playBeep(880, 0.12);
+        speakText('音声オン');
+        showToast('音声カウントダウンを有効にしました');
+      } else {
+        btn.className = 'flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold border border-slate-700 bg-slate-800/90 text-slate-400 transition-all active:scale-95';
+        icon.textContent = '🔇';
+        text.textContent = '音声OFF';
+        if ('speechSynthesis' in window) {
+          window.speechSynthesis.cancel();
+        }
+      }
+    }
+
+    function unlockAudio() {
+      try {
+        if (!audioCtx) {
+          const AudioContext = window.AudioContext || window.webkitAudioContext;
+          if (AudioContext) audioCtx = new AudioContext();
+        }
+        if (audioCtx && audioCtx.state === 'suspended') {
+          audioCtx.resume();
+        }
+      } catch (e) {}
+    }
+
+    function playBeep(freq = 660, duration = 0.1) {
+      if (!audioEnabled || !audioCtx) return;
+      try {
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+        gain.gain.setValueAtTime(0.32, audioCtx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + duration);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start();
+        osc.stop(audioCtx.currentTime + duration);
+      } catch (e) {}
+    }
+
+    function speakText(text) {
+      if (!audioEnabled || !('speechSynthesis' in window)) return;
+      try {
+        window.speechSynthesis.cancel();
+        const uttr = new SpeechSynthesisUtterance(text);
+        uttr.lang = 'ja-JP';
+        uttr.rate = 1.25;
+        uttr.volume = 1.0;
+        window.speechSynthesis.speak(uttr);
+      } catch (e) {}
+    }
+
+    function triggerVoiceOrBeep(sec) {
+      if (lastSpokenSec === sec) return;
+      lastSpokenSec = sec;
+
+      if (sec === 30) {
+        speakText('30秒前');
+      } else if (sec === 10) {
+        speakText('10秒前');
+      } else if (sec >= 1 && sec <= 5) {
+        playBeep(820, 0.11);
+        speakText(String(sec));
+      } else if (sec === 0) {
+        playBeep(1150, 0.45);
+        speakText('出発！');
+        triggerLaunchFlash();
+      }
+    }
+
+    function triggerLaunchFlash() {
+      document.body.classList.add('flash-launch');
+      setTimeout(() => {
+        document.body.classList.remove('flash-launch');
+      }, 600);
+    }
+
+    // --- テンキー入力制御 ---
+    function pressDigit(digit) {
+      if (isLocked) resetLock();
+      const fieldDef = MODES[currentMode].fields.find(f => f.key === activeField);
+      if (!fieldDef) return;
+
+      let current = digitsStore[activeField] || '';
+      if (current === '' && digit === '0') return;
+      if (current.length >= fieldDef.maxLen) return;
+
+      digitsStore[activeField] = current + digit;
+      renderInputs();
+      tick();
+    }
+
+    function backspaceDigit() {
+      if (isLocked) resetLock();
+      digitsStore[activeField] = (digitsStore[activeField] || '').slice(0, -1);
+      renderInputs();
+      tick();
+    }
+
+    function clearActiveField() {
+      if (isLocked) resetLock();
+      digitsStore[activeField] = '';
+      renderInputs();
+      tick();
+    }
+
+    // --- カウント確定（ロック）＆リセット ---
+    function toggleLockTimer() {
+      if (isLocked) {
+        resetLock();
+        return;
+      }
+
+      const now = new Date();
+      const nowMs = now.getTime();
+      let baseTargetMs = null;
+
+      if (currentMode === 'rally') {
+        const totalWait = parseMmssToSeconds(digitsStore.rallyWait) + parseMmssToSeconds(digitsStore.allyMarch);
+        if (totalWait === 0) {
+          showToast('集結残りまたは味方行軍を入力してください');
+          return;
+        }
+        baseTargetMs = nowMs + totalWait * 1000;
+      } else if (currentMode === 'target') {
+        baseTargetMs = parseTargetUtcToMs(digitsStore.targetUtc, now);
+        if (baseTargetMs === null) {
+          showToast('指定UTCを入力してください');
+          return;
+        }
+      } else if (currentMode === 'around') {
+        const enemySec = parseMmssToSeconds(digitsStore.enemyRemain);
+        if (enemySec === 0) {
+          showToast('敵の残り時間を入力してください');
+          return;
+        }
+        baseTargetMs = nowMs + enemySec * 1000;
+      }
+
+      lockedBaseTargetMs = baseTargetMs;
+      isLocked = true;
+      lastSpokenSec = null;
+
+      if (audioEnabled) unlockAudio();
+
+      const btn = document.getElementById('lockBtn');
+      btn.textContent = '⏸ カウント停止';
+      btn.className = 'col-span-8 bg-gradient-to-r from-amber-500 to-yellow-400 text-slate-950 font-extrabold text-xs sm:text-sm py-2.5 px-2 rounded-xl shadow transition-all active:scale-95';
+      showToast('目標時刻を確定しました！');
+      tick();
+    }
+
+    function resetLock() {
+      isLocked = false;
+      lockedBaseTargetMs = null;
+      lastSpokenSec = null;
+      const btn = document.getElementById('lockBtn');
+      btn.textContent = '⏱️ 時刻を確定してカウント開始';
+      btn.className = 'col-span-8 bg-gradient-to-r from-sky-500 to-cyan-400 text-slate-950 font-extrabold text-xs sm:text-sm py-2.5 px-2 rounded-xl shadow transition-all active:scale-95';
+    }
+
+    function resetAllCurrentMode() {
+      resetLock();
+      MODES[currentMode].fields.forEach(f => {
+        digitsStore[f.key] = '';
+      });
+      setOffset(0);
+      activeField = MODES[currentMode].fields[0].key;
+      renderInputs();
+      tick();
+      showToast('入力をリセットしました');
+    }
+
+    // --- クリップボードコピー ---
+    function copyArrivalTime() {
+      const timeText = document.getElementById('arrivalUtc').textContent;
+      if (timeText === '--:--:--') {
+        showToast('先に時間を入力してください');
+        return;
+      }
+      const copyStr = `${timeText} 着弾`;
+
+      const textarea = document.createElement('textarea');
+      textarea.value = copyStr;
+      textarea.style.position = 'fixed';
+      textarea.style.opacity = '0';
+      document.body.appendChild(textarea);
+      textarea.select();
+      try {
+        document.execCommand('copy');
+        const btn = document.getElementById('copyBtn');
+        btn.textContent = '✅ コピー済';
+        btn.className = 'bg-emerald-500 text-white font-extrabold text-xs px-3 py-2 rounded-xl shadow transition-all';
+        showToast(`「${copyStr}」をコピーしました`);
+        setTimeout(() => {
+          btn.textContent = '📋 コピー';
+          btn.className = 'bg-sky-400 hover:bg-sky-300 text-slate-950 font-extrabold text-xs px-3 py-2 rounded-xl shadow transition-all active:scale-95';
+        }, 1600);
+      } catch (err) {
+        showToast('コピーに失敗しました');
+      }
+      document.body.removeChild(textarea);
+    }
+
+    // --- フォーマットユーティリティ ---
+    function parseMmssToSeconds(digits) {
+      if (!digits) return 0;
+      const padded = digits.padStart(4, '0');
+      const mins = parseInt(padded.slice(0, 2), 10);
+      const secs = parseInt(padded.slice(2, 4), 10);
+      return mins * 60 + secs;
+    }
+
+    function formatMmssHtml(digits) {
+      const padded = (digits || '').padStart(4, '0');
+      const mm = padded.slice(0, 2);
+      const ss = padded.slice(2, 4);
+      return `${mm}<span class="text-xs font-semibold text-slate-400 mx-0.5">分</span>${ss}<span class="text-xs font-semibold text-slate-400 ml-0.5">秒</span>`;
+    }
+
+    function formatHmsHtml(digits) {
+      const padded = (digits || '').padStart(6, '0');
+      const hh = padded.slice(0, 2);
+      const mm = padded.slice(2, 4);
+      const ss = padded.slice(4, 6);
+      return `${hh}<span class="text-xs font-semibold text-slate-400 mx-0.5">:</span>${mm}<span class="text-xs font-semibold text-slate-400 mx-0.5">:</span>${ss}`;
+    }
+
+    function formatSecondsToMmss(totalSec) {
+      const m = Math.floor(totalSec / 60);
+      const s = totalSec % 60;
+      return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+    }
+
+    function formatDurationText(totalSec) {
+      const m = Math.floor(totalSec / 60);
+      const s = totalSec % 60;
+      if (m > 0) return `${m}分${s}秒`;
+      return `${s}秒`;
+    }
+
+    function formatUtc(dateObj) {
+      const h = String(dateObj.getUTCHours()).padStart(2, '0');
+      const m = String(dateObj.getUTCMinutes()).padStart(2, '0');
+      const s = String(dateObj.getUTCSeconds()).padStart(2, '0');
+      return `${h}:${m}:${s}`;
+    }
+
+    function formatJst(dateObj) {
+      const jstDate = new Date(dateObj.getTime() + 9 * 60 * 60 * 1000);
+      const h = String(jstDate.getUTCHours()).padStart(2, '0');
+      const m = String(jstDate.getUTCMinutes()).padStart(2, '0');
+      const s = String(jstDate.getUTCSeconds()).padStart(2, '0');
+      return `${h}:${m}:${s}`;
+    }
+
+    function showToast(msg) {
+      const toast = document.getElementById('toast');
+      toast.textContent = msg;
+      toast.classList.remove('-translate-y-20');
+      toast.classList.add('translate-y-0');
+      setTimeout(() => {
+        toast.classList.remove('translate-y-0');
+        toast.classList.add('-translate-y-20');
+      }, 1800);
+    }
+
+    window.onload = init;
+  </script>
+</body>
+</html>
