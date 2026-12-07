@@ -43,22 +43,22 @@
     }
 
     .live-dot {
-      animation: pulse-dot 1.4s infinite ease-in-out;
-    }
-
-    .key-btn:active {
+    .key-btn:active,
+    .key-btn.key-pressed {
       transform: scale(0.95);
+      background-color: #1e293b;
+      border-color: #38bdf8;
     }
   </style>
 </head>
-<body class="flex flex-col items-center px-2.5 pt-2 pb-3">
+<body class="flex flex-col items-center justify-start px-2.5 pt-2.5 pb-6">
 
   <!-- トースト通知 -->
   <div id="toast" class="fixed top-3 left-1/2 -translate-x-1/2 -translate-y-20 bg-sky-400 text-slate-950 font-extrabold text-xs px-4 py-2 rounded-full shadow-lg transition-transform duration-200 z-50 pointer-events-none">
     コピーしました
   </div>
 
-  <div class="w-full max-w-md flex flex-col gap-2 flex-1">
+  <div class="w-full max-w-[460px] flex flex-col gap-2.5">
 
     <!-- 1. トップヘッダー -->
     <header class="flex justify-between items-center px-0.5">
@@ -172,20 +172,28 @@
     </section>
 
     <!-- 7. 電卓式カスタムテンキー -->
-    <section class="grid grid-cols-3 gap-1.5 mt-auto pt-0.5">
-      <button onclick="pressDigit('1')" class="key-btn bg-slate-800/95 border border-slate-700/70 rounded-xl py-2.5 text-xl font-bold text-white shadow">1</button>
-      <button onclick="pressDigit('2')" class="key-btn bg-slate-800/95 border border-slate-700/70 rounded-xl py-2.5 text-xl font-bold text-white shadow">2</button>
-      <button onclick="pressDigit('3')" class="key-btn bg-slate-800/95 border border-slate-700/70 rounded-xl py-2.5 text-xl font-bold text-white shadow">3</button>
-      <button onclick="pressDigit('4')" class="key-btn bg-slate-800/95 border border-slate-700/70 rounded-xl py-2.5 text-xl font-bold text-white shadow">4</button>
-      <button onclick="pressDigit('5')" class="key-btn bg-slate-800/95 border border-slate-700/70 rounded-xl py-2.5 text-xl font-bold text-white shadow">5</button>
-      <button onclick="pressDigit('6')" class="key-btn bg-slate-800/95 border border-slate-700/70 rounded-xl py-2.5 text-xl font-bold text-white shadow">6</button>
-      <button onclick="pressDigit('7')" class="key-btn bg-slate-800/95 border border-slate-700/70 rounded-xl py-2.5 text-xl font-bold text-white shadow">7</button>
-      <button onclick="pressDigit('8')" class="key-btn bg-slate-800/95 border border-slate-700/70 rounded-xl py-2.5 text-xl font-bold text-white shadow">8</button>
-      <button onclick="pressDigit('9')" class="key-btn bg-slate-800/95 border border-slate-700/70 rounded-xl py-2.5 text-xl font-bold text-white shadow">9</button>
-      <button onclick="clearActiveField()" class="key-btn bg-slate-900 border border-slate-800 rounded-xl py-2.5 text-xs font-extrabold text-rose-400 shadow">クリア (C)</button>
-      <button onclick="pressDigit('0')" class="key-btn bg-slate-800/95 border border-slate-700/70 rounded-xl py-2.5 text-xl font-bold text-white shadow">0</button>
-      <button onclick="backspaceDigit()" class="key-btn bg-slate-900 border border-slate-800 rounded-xl py-2.5 text-xs font-extrabold text-amber-400 shadow">1文字消す (⌫)</button>
+    <section class="grid grid-cols-3 gap-1.5 pt-0.5">
+      <button id="key-1" onclick="pressDigit('1')" class="key-btn bg-slate-800/95 border border-slate-700/70 rounded-xl py-2.5 text-xl font-bold text-white shadow transition-transform">1</button>
+      <button id="key-2" onclick="pressDigit('2')" class="key-btn bg-slate-800/95 border border-slate-700/70 rounded-xl py-2.5 text-xl font-bold text-white shadow transition-transform">2</button>
+      <button id="key-3" onclick="pressDigit('3')" class="key-btn bg-slate-800/95 border border-slate-700/70 rounded-xl py-2.5 text-xl font-bold text-white shadow transition-transform">3</button>
+      <button id="key-4" onclick="pressDigit('4')" class="key-btn bg-slate-800/95 border border-slate-700/70 rounded-xl py-2.5 text-xl font-bold text-white shadow transition-transform">4</button>
+      <button id="key-5" onclick="pressDigit('5')" class="key-btn bg-slate-800/95 border border-slate-700/70 rounded-xl py-2.5 text-xl font-bold text-white shadow transition-transform">5</button>
+      <button id="key-6" onclick="pressDigit('6')" class="key-btn bg-slate-800/95 border border-slate-700/70 rounded-xl py-2.5 text-xl font-bold text-white shadow transition-transform">6</button>
+      <button id="key-7" onclick="pressDigit('7')" class="key-btn bg-slate-800/95 border border-slate-700/70 rounded-xl py-2.5 text-xl font-bold text-white shadow transition-transform">7</button>
+      <button id="key-8" onclick="pressDigit('8')" class="key-btn bg-slate-800/95 border border-slate-700/70 rounded-xl py-2.5 text-xl font-bold text-white shadow transition-transform">8</button>
+      <button id="key-9" onclick="pressDigit('9')" class="key-btn bg-slate-800/95 border border-slate-700/70 rounded-xl py-2.5 text-xl font-bold text-white shadow transition-transform">9</button>
+      <button id="key-clear" onclick="clearActiveField()" class="key-btn bg-slate-900 border border-slate-800 rounded-xl py-2.5 text-xs font-extrabold text-rose-400 shadow transition-transform">クリア (C)</button>
+      <button id="key-0" onclick="pressDigit('0')" class="key-btn bg-slate-800/95 border border-slate-700/70 rounded-xl py-2.5 text-xl font-bold text-white shadow transition-transform">0</button>
+      <button id="key-back" onclick="backspaceDigit()" class="key-btn bg-slate-900 border border-slate-800 rounded-xl py-2.5 text-xs font-extrabold text-amber-400 shadow transition-transform">1文字消す (⌫)</button>
     </section>
+
+    <!-- PC向けキーボードショートカット案内 -->
+    <footer class="hidden sm:flex flex-wrap justify-center items-center gap-x-3 gap-y-1 text-[11px] text-slate-400 bg-slate-900/70 border border-slate-800/80 rounded-xl px-3 py-2">
+      <span><kbd class="bg-slate-800 text-slate-200 px-1.5 py-0.5 rounded border border-slate-700 font-mono-num">0-9</kbd> 入力</span>
+      <span><kbd class="bg-slate-800 text-slate-200 px-1.5 py-0.5 rounded border border-slate-700 font-mono-num">Tab</kbd>/<kbd class="bg-slate-800 text-slate-200 px-1.5 py-0.5 rounded border border-slate-700 font-mono-num">←→</kbd> 欄移動</span>
+      <span><kbd class="bg-slate-800 text-slate-200 px-1.5 py-0.5 rounded border border-slate-700 font-mono-num">Enter</kbd> 確定/停止</span>
+      <span><kbd class="bg-slate-800 text-slate-200 px-1.5 py-0.5 rounded border border-slate-700 font-mono-num">C</kbd>/<kbd class="bg-slate-800 text-slate-200 px-1.5 py-0.5 rounded border border-slate-700 font-mono-num">Esc</kbd> クリア</span>
+    </footer>
 
   </div>
 
@@ -243,8 +251,64 @@
     function init() {
       renderInputs();
       updateOffsetUI();
+      setupKeyboardShortcuts();
       tick();
       setInterval(tick, 100);
+    }
+
+    // --- 物理キーボード＆テンキー操作対応 ---
+    function setupKeyboardShortcuts() {
+      document.addEventListener('keydown', (e) => {
+        if (e.ctrlKey || e.metaKey || e.altKey) return;
+
+        // 1. 数字キー（上段キー＆物理テンキー両対応）
+        if (/^[0-9]$/.test(e.key)) {
+          e.preventDefault();
+          flashKeyButton(`key-${e.key}`);
+          pressDigit(e.key);
+          return;
+        }
+
+        // 2. 1文字削除（Backspace / Delete）
+        if (e.key === 'Backspace' || e.key === 'Delete') {
+          e.preventDefault();
+          flashKeyButton('key-back');
+          backspaceDigit();
+          return;
+        }
+
+        // 3. クリア（Escape / C）
+        if (e.key === 'Escape' || e.key.toLowerCase() === 'c') {
+          e.preventDefault();
+          flashKeyButton('key-clear');
+          clearActiveField();
+          return;
+        }
+
+        // 4. 時刻確定 / カウント停止（Enter / NumpadEnter）
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          toggleLockTimer();
+          return;
+        }
+
+        // 5. 入力欄のフォーカス切り替え（Tab / 左右矢印キー）
+        if (e.key === 'Tab' || e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
+          e.preventDefault();
+          const fields = MODES[currentMode].fields;
+          const idx = fields.findIndex(f => f.key === activeField);
+          const step = (e.key === 'ArrowLeft' || (e.key === 'Tab' && e.shiftKey)) ? -1 : 1;
+          const nextIdx = (idx + step + fields.length) % fields.length;
+          selectField(fields[nextIdx].key);
+        }
+      });
+    }
+
+    function flashKeyButton(btnId) {
+      const btn = document.getElementById(btnId);
+      if (!btn) return;
+      btn.classList.add('key-pressed');
+      setTimeout(() => btn.classList.remove('key-pressed'), 120);
     }
 
     // --- モード切り替え ---
