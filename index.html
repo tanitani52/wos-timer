@@ -206,16 +206,16 @@
             <span class="bg-rose-500/20 text-rose-300 border border-rose-500/40 text-[10px] font-extrabold px-1.5 py-0.5 rounded">
               マイナス（前）
             </span>
-            <span id="calcDeltaLabelMinus" class="text-[11px] font-bold text-slate-400">0時間0分0秒前</span>
+            <span id="calcDeltaLabelMinus" class="text-[11px] font-bold text-slate-400">0日0時間0分0秒前</span>
           </div>
-          <div class="flex flex-wrap items-baseline gap-x-3 gap-y-0.5 mt-0.5">
-            <div class="flex items-baseline gap-1">
-              <span class="text-[10px] font-bold text-sky-400">UTC</span>
-              <span id="calcMinusUtc" class="font-mono-num text-base sm:text-lg font-extrabold text-white">当日 00:00:00</span>
+          <div class="flex flex-col gap-0.5 mt-0.5">
+            <div class="flex items-baseline gap-1.5">
+              <span class="text-[10px] font-bold text-sky-400 w-6">UTC</span>
+              <span id="calcMinusUtc" class="font-mono-num text-sm sm:text-base font-extrabold text-white">2026/12/07(月) 00:00:00</span>
             </div>
-            <div class="flex items-baseline gap-1">
-              <span class="text-[10px] font-bold text-amber-400">JST</span>
-              <span id="calcMinusJst" class="font-mono-num text-sm sm:text-base font-bold text-slate-300">当日 09:00:00</span>
+            <div class="flex items-baseline gap-1.5">
+              <span class="text-[10px] font-bold text-amber-400 w-6">JST</span>
+              <span id="calcMinusJst" class="font-mono-num text-xs sm:text-sm font-bold text-slate-300">2026/12/07(月) 09:00:00</span>
             </div>
           </div>
         </div>
@@ -232,16 +232,16 @@
             <span class="bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 text-[10px] font-extrabold px-1.5 py-0.5 rounded">
               プラス（後）
             </span>
-            <span id="calcDeltaLabelPlus" class="text-[11px] font-bold text-slate-400">0時間0分0秒後</span>
+            <span id="calcDeltaLabelPlus" class="text-[11px] font-bold text-slate-400">0日0時間0分0秒後</span>
           </div>
-          <div class="flex flex-wrap items-baseline gap-x-3 gap-y-0.5 mt-0.5">
-            <div class="flex items-baseline gap-1">
-              <span class="text-[10px] font-bold text-sky-400">UTC</span>
-              <span id="calcPlusUtc" class="font-mono-num text-base sm:text-lg font-extrabold text-white">当日 00:00:00</span>
+          <div class="flex flex-col gap-0.5 mt-0.5">
+            <div class="flex items-baseline gap-1.5">
+              <span class="text-[10px] font-bold text-sky-400 w-6">UTC</span>
+              <span id="calcPlusUtc" class="font-mono-num text-sm sm:text-base font-extrabold text-white">2026/12/07(月) 00:00:00</span>
             </div>
-            <div class="flex items-baseline gap-1">
-              <span class="text-[10px] font-bold text-amber-400">JST</span>
-              <span id="calcPlusJst" class="font-mono-num text-sm sm:text-base font-bold text-slate-300">当日 09:00:00</span>
+            <div class="flex items-baseline gap-1.5">
+              <span class="text-[10px] font-bold text-amber-400 w-6">JST</span>
+              <span id="calcPlusJst" class="font-mono-num text-xs sm:text-sm font-bold text-slate-300">2026/12/07(月) 09:00:00</span>
             </div>
           </div>
         </div>
@@ -311,11 +311,14 @@
       calc: {
         colsClass: 'grid-cols-2',
         fields: [
+          { key: 'calcBaseDate', label: '基準年月日 (UTC)', type: 'yyyymmdd', maxLen: 8 },
           { key: 'calcBaseUtc', label: '基準時刻 (UTC)', type: 'hhmmss_ja', maxLen: 6 },
-          { key: 'calcDelta', label: '加減算時間', type: 'hhmmss_dur', maxLen: 6 }
+          { key: 'calcDelta', label: '加減算時間 (日・時・分・秒)', type: 'ddhhmmss_dur', maxLen: 8, spanFull: true }
         ]
       }
     };
+
+    const WEEKDAYS_JA = ['日', '月', '火', '水', '木', '金', '土'];
 
     // --- アプリ状態管理 ---
     let currentMode = 'rally'; // 'rally' | 'target' | 'around' | 'calc'
@@ -329,6 +332,7 @@
       targetUtc: '',
       enemyRemain: '',
       selfMarch: '',
+      calcBaseDate: '',
       calcBaseUtc: '',
       calcDelta: ''
     };
@@ -348,11 +352,26 @@
     // --- 初期化 ---
     function init() {
       loadClockSkew();
+      initDefaultCalcDate();
       renderInputs();
       updateOffsetUI();
       setupKeyboardShortcuts();
       tick();
       setInterval(tick, 100);
+    }
+
+    function getDefaultUtcYmdDigits() {
+      const now = new Date(Date.now() + clockSkewSec * 1000);
+      const y = String(now.getUTCFullYear());
+      const m = String(now.getUTCMonth() + 1).padStart(2, '0');
+      const d = String(now.getUTCDate()).padStart(2, '0');
+      return `${y}${m}${d}`;
+    }
+
+    function initDefaultCalcDate() {
+      if (!digitsStore.calcBaseDate) {
+        digitsStore.calcBaseDate = getDefaultUtcYmdDigits();
+      }
     }
 
     // --- ゲーム時計補正（localStorage保存対応） ---
@@ -485,6 +504,10 @@
       document.getElementById('timerResultCard').classList.toggle('hidden', isCalc);
       document.getElementById('calcResultCard').classList.toggle('hidden', !isCalc);
 
+      if (isCalc && !digitsStore.calcBaseDate) {
+        initDefaultCalcDate();
+      }
+
       activeField = MODES[mode].fields[0].key;
       renderInputs();
       tick();
@@ -495,9 +518,37 @@
       renderInputs();
     }
 
+    // カレンダーピッカーからの日付反映
+    function handleDatePickerChange(isoDateStr) {
+      if (!isoDateStr) return;
+      const cleaned = isoDateStr.replace(/-/g, '');
+      if (/^\d{8}$/.test(cleaned)) {
+        digitsStore.calcBaseDate = cleaned;
+        activeField = 'calcBaseDate';
+        renderInputs();
+        tick();
+      }
+    }
+
+    function openDatePicker(e) {
+      e.stopPropagation();
+      const picker = document.getElementById('calcDatePicker');
+      if (!picker) return;
+      const parsed = parseCalcBaseDate(digitsStore.calcBaseDate);
+      picker.value = `${parsed.yStr}-${parsed.mStr}-${parsed.dStr}`;
+      if (typeof picker.showPicker === 'function') {
+        picker.showPicker();
+      } else {
+        picker.click();
+      }
+    }
+
     // --- クイック補助アクション（+00秒 / 現在UTCセット） ---
     function appendDoubleZero() {
       if (isLocked) resetLock();
+      if (currentMode === 'calc' && activeField === 'calcBaseDate') {
+        activeField = 'calcBaseUtc';
+      }
       const fieldDef = MODES[currentMode].fields.find(f => f.key === activeField);
       if (!fieldDef) return;
 
@@ -515,6 +566,9 @@
     function fillCurrentUtcToBase() {
       if (isLocked) resetLock();
       const now = new Date(Date.now() + clockSkewSec * 1000);
+      const y = String(now.getUTCFullYear());
+      const mo = String(now.getUTCMonth() + 1).padStart(2, '0');
+      const d = String(now.getUTCDate()).padStart(2, '0');
       const hh = String(now.getUTCHours()).padStart(2, '0');
       const mm = String(now.getUTCMinutes()).padStart(2, '0');
       const ss = String(now.getUTCSeconds()).padStart(2, '0');
@@ -523,13 +577,15 @@
       if (currentMode === 'target') {
         digitsStore.targetUtc = raw === '0' ? '' : raw;
         activeField = 'targetUtc';
+        showToast(`現在UTC (${hh}:${mm}:${ss}) をセットしました`);
       } else if (currentMode === 'calc') {
+        digitsStore.calcBaseDate = `${y}${mo}${d}`;
         digitsStore.calcBaseUtc = raw === '0' ? '' : raw;
         activeField = 'calcBaseUtc';
+        showToast(`現在UTC (${y}/${mo}/${d} ${hh}:${mm}:${ss}) をセットしました`);
       }
       renderInputs();
       tick();
-      showToast(`現在UTC (${hh}:${mm}:${ss}) をセットしました`);
     }
 
     // --- オフセット（着弾ズレ調整） ---
@@ -584,26 +640,41 @@
       container.innerHTML = config.fields.map(f => {
         const isSelected = (activeField === f.key);
         let valHtml = '';
+        let extraRightHtml = '';
+
         if (f.type === 'hhmmss') {
           valHtml = formatHmsHtml(digitsStore[f.key]);
+        } else if (f.type === 'yyyymmdd') {
+          const parsed = parseCalcBaseDate(digitsStore[f.key]);
+          valHtml = `${parsed.yStr}<span class="text-xs font-semibold text-slate-400">/</span>${parsed.mStr}<span class="text-xs font-semibold text-slate-400">/</span>${parsed.dStr} <span class="text-xs sm:text-sm font-extrabold text-sky-400">(${parsed.weekday})</span>`;
+          extraRightHtml = `
+            <div class="relative flex items-center" onclick="openDatePicker(event)">
+              <button type="button" title="カレンダーから選択" class="bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 text-xs px-1.5 py-0.5 rounded-md active:scale-95">📅</button>
+              <input id="calcDatePicker" type="date" value="${parsed.yStr}-${parsed.mStr}-${parsed.dStr}" onchange="handleDatePickerChange(this.value)" onclick="event.stopPropagation()" class="absolute inset-0 opacity-0 w-full h-full cursor-pointer">
+            </div>
+          `;
         } else if (f.type === 'hhmmss_ja') {
           valHtml = formatHmsJaHtml(digitsStore[f.key], '時', '分', '秒');
-        } else if (f.type === 'hhmmss_dur') {
-          valHtml = formatHmsJaHtml(digitsStore[f.key], '時間', '分', '秒');
+        } else if (f.type === 'ddhhmmss_dur') {
+          valHtml = formatDhhmmssJaHtml(digitsStore[f.key]);
         } else {
           valHtml = formatMmssHtml(digitsStore[f.key]);
         }
 
+        const spanClass = f.spanFull ? 'col-span-2' : '';
         const borderClass = isSelected
           ? 'bg-sky-950/60 border-sky-400 shadow-[0_0_12px_rgba(56,189,248,0.25)]'
           : 'bg-slate-900 border-slate-800';
         const labelColor = isSelected ? 'text-sky-400' : 'text-slate-400';
 
         return `
-          <div onclick="selectField('${f.key}')" class="${borderClass} border-2 rounded-xl px-2.5 py-2 cursor-pointer transition-all flex flex-col justify-center">
+          <div onclick="selectField('${f.key}')" class="${spanClass} ${borderClass} border-2 rounded-xl px-2.5 py-2 cursor-pointer transition-all flex flex-col justify-center">
             <div class="flex justify-between items-center text-[11px] font-bold ${labelColor} mb-0.5">
               <span>${f.label}</span>
-              <span class="text-[9px]">${isSelected ? '●' : ''}</span>
+              <div class="flex items-center gap-1.5">
+                ${extraRightHtml}
+                <span class="text-[9px]">${isSelected ? '●' : ''}</span>
+              </div>
             </div>
             <div class="font-mono-num text-base sm:text-xl font-extrabold text-white tracking-tight">
               ${valHtml}
@@ -737,53 +808,70 @@
     }
 
     // --- ④ 時間計算モードロジック ---
+    function parseCalcBaseDate(digits) {
+      const defDigits = getDefaultUtcYmdDigits();
+      const raw = (digits || '').padStart(8, '0');
+      // 入力途中の桁でも破綻しないよう未入力部分はデフォルト年月日で補完
+      const len = (digits || '').length;
+      const merged = defDigits.slice(0, Math.max(0, 8 - len)) + (digits || '').slice(-8);
+
+      const year = Math.max(1970, Math.min(2099, parseInt(merged.slice(0, 4), 10) || parseInt(defDigits.slice(0, 4), 10)));
+      const month = Math.max(1, Math.min(12, parseInt(merged.slice(4, 6), 10) || 1));
+      const maxDay = new Date(Date.UTC(year, month, 0)).getUTCDate();
+      const day = Math.max(1, Math.min(maxDay, parseInt(merged.slice(6, 8), 10) || 1));
+
+      const dt = new Date(Date.UTC(year, month - 1, day, 0, 0, 0));
+      return {
+        year,
+        month,
+        day,
+        yStr: String(year).padStart(4, '0'),
+        mStr: String(month).padStart(2, '0'),
+        dStr: String(day).padStart(2, '0'),
+        weekday: WEEKDAYS_JA[dt.getUTCDay()]
+      };
+    }
+
     function updateTimeCalculator() {
+      const dInfo = parseCalcBaseDate(digitsStore.calcBaseDate);
+
       const basePadded = (digitsStore.calcBaseUtc || '').padStart(6, '0');
       const baseH = Math.min(23, parseInt(basePadded.slice(0, 2), 10));
       const baseM = Math.min(59, parseInt(basePadded.slice(2, 4), 10));
       const baseS = Math.min(59, parseInt(basePadded.slice(4, 6), 10));
-      const baseTotalSec = baseH * 3600 + baseM * 60 + baseS;
 
-      const deltaPadded = (digitsStore.calcDelta || '').padStart(6, '0');
-      const dH = parseInt(deltaPadded.slice(0, 2), 10);
-      const dM = parseInt(deltaPadded.slice(2, 4), 10);
-      const dS = parseInt(deltaPadded.slice(4, 6), 10);
-      const deltaTotalSec = dH * 3600 + dM * 60 + dS;
+      const baseUtcMs = Date.UTC(dInfo.year, dInfo.month - 1, dInfo.day, baseH, baseM, baseS, 0);
 
-      document.getElementById('calcDeltaLabelMinus').textContent = `${dH}時間${dM}分${dS}秒前`;
-      document.getElementById('calcDeltaLabelPlus').textContent = `${dH}時間${dM}分${dS}秒後`;
+      const deltaPadded = (digitsStore.calcDelta || '').padStart(8, '0');
+      const dDay = parseInt(deltaPadded.slice(0, 2), 10);
+      const dH = parseInt(deltaPadded.slice(2, 4), 10);
+      const dM = parseInt(deltaPadded.slice(4, 6), 10);
+      const dS = parseInt(deltaPadded.slice(6, 8), 10);
+      const deltaMs = ((dDay * 86400) + (dH * 3600) + (dM * 60) + dS) * 1000;
 
-      // UTC基準（0:00〜23:59を当日[day=0]とする）
-      const minusUtcSec = baseTotalSec - deltaTotalSec;
-      const plusUtcSec = baseTotalSec + deltaTotalSec;
-      document.getElementById('calcMinusUtc').textContent = formatDayOffsetTime(minusUtcSec);
-      document.getElementById('calcPlusUtc').textContent = formatDayOffsetTime(plusUtcSec);
+      document.getElementById('calcDeltaLabelMinus').textContent = `${dDay}日${dH}時間${dM}分${dS}秒前`;
+      document.getElementById('calcDeltaLabelPlus').textContent = `${dDay}日${dH}時間${dM}分${dS}秒後`;
 
-      // JST基準（基準UTCをJSTに変換した日を当日[day=0]とする）
-      const baseJstSec = baseTotalSec + 9 * 3600;
-      const baseJstDay = Math.floor(baseJstSec / 86400);
-      const minusJstSec = baseJstSec - deltaTotalSec;
-      const plusJstSec = baseJstSec + deltaTotalSec;
-      document.getElementById('calcMinusJst').textContent = formatDayOffsetTime(minusJstSec, baseJstDay);
-      document.getElementById('calcPlusJst').textContent = formatDayOffsetTime(plusJstSec, baseJstDay);
+      const minusUtcMs = baseUtcMs - deltaMs;
+      const plusUtcMs = baseUtcMs + deltaMs;
+      const jstOffsetMs = 9 * 3600 * 1000;
+
+      document.getElementById('calcMinusUtc').textContent = formatFullDateTimeUtc(new Date(minusUtcMs));
+      document.getElementById('calcMinusJst').textContent = formatFullDateTimeUtc(new Date(minusUtcMs + jstOffsetMs));
+
+      document.getElementById('calcPlusUtc').textContent = formatFullDateTimeUtc(new Date(plusUtcMs));
+      document.getElementById('calcPlusJst').textContent = formatFullDateTimeUtc(new Date(plusUtcMs + jstOffsetMs));
     }
 
-    function formatDayOffsetTime(totalSecondsFromAnchor, anchorDayIndex = 0) {
-      const dayIndex = Math.floor(totalSecondsFromAnchor / 86400);
-      const dayDiff = dayIndex - anchorDayIndex;
-      const secInDay = ((totalSecondsFromAnchor % 86400) + 86400) % 86400;
-
-      const hh = String(Math.floor(secInDay / 3600)).padStart(2, '0');
-      const mm = String(Math.floor((secInDay % 3600) / 60)).padStart(2, '0');
-      const ss = String(secInDay % 60).padStart(2, '0');
-
-      let dayLabel = '当日';
-      if (dayDiff === -1) dayLabel = '前日';
-      else if (dayDiff < -1) dayLabel = `${Math.abs(dayDiff)}日前`;
-      else if (dayDiff === 1) dayLabel = '翌日';
-      else if (dayDiff > 1) dayLabel = `${dayDiff}日後`;
-
-      return `${dayLabel} ${hh}:${mm}:${ss}`;
+    function formatFullDateTimeUtc(dateObj) {
+      const y = String(dateObj.getUTCFullYear()).padStart(4, '0');
+      const mo = String(dateObj.getUTCMonth() + 1).padStart(2, '0');
+      const d = String(dateObj.getUTCDate()).padStart(2, '0');
+      const w = WEEKDAYS_JA[dateObj.getUTCDay()];
+      const hh = String(dateObj.getUTCHours()).padStart(2, '0');
+      const mm = String(dateObj.getUTCMinutes()).padStart(2, '0');
+      const ss = String(dateObj.getUTCSeconds()).padStart(2, '0');
+      return `${y}/${mo}/${d}(${w}) ${hh}:${mm}:${ss}`;
     }
 
     function copyCalcResult(direction) {
@@ -924,7 +1012,11 @@
       if (!fieldDef) return;
 
       let current = digitsStore[activeField] || '';
-      if (current === '' && digit === '0') return;
+      // 年月日フィールドの場合は8桁フル入力済みなら新規入力で先頭から上書き開始
+      if (activeField === 'calcBaseDate' && current.length >= fieldDef.maxLen) {
+        current = '';
+      }
+      if (activeField !== 'calcBaseDate' && current === '' && digit === '0') return;
       if (current.length >= fieldDef.maxLen) return;
 
       digitsStore[activeField] = current + digit;
@@ -941,7 +1033,11 @@
 
     function clearActiveField() {
       if (isLocked) resetLock();
-      digitsStore[activeField] = '';
+      if (activeField === 'calcBaseDate') {
+        digitsStore[activeField] = getDefaultUtcYmdDigits();
+      } else {
+        digitsStore[activeField] = '';
+      }
       renderInputs();
       tick();
     }
@@ -1004,7 +1100,7 @@
     function resetAllCurrentMode() {
       resetLock();
       MODES[currentMode].fields.forEach(f => {
-        digitsStore[f.key] = '';
+        digitsStore[f.key] = (f.key === 'calcBaseDate') ? getDefaultUtcYmdDigits() : '';
       });
       if (currentMode !== 'calc') {
         setOffset(0);
@@ -1076,6 +1172,15 @@
       const mm = padded.slice(2, 4);
       const ss = padded.slice(4, 6);
       return `${hh}<span class="text-[11px] font-semibold text-slate-400 mx-0.5">${u1}</span>${mm}<span class="text-[11px] font-semibold text-slate-400 mx-0.5">${u2}</span>${ss}<span class="text-[11px] font-semibold text-slate-400 ml-0.5">${u3}</span>`;
+    }
+
+    function formatDhhmmssJaHtml(digits) {
+      const padded = (digits || '').padStart(8, '0');
+      const dd = padded.slice(0, 2);
+      const hh = padded.slice(2, 4);
+      const mm = padded.slice(4, 6);
+      const ss = padded.slice(6, 8);
+      return `${dd}<span class="text-[11px] font-semibold text-slate-400 mx-0.5">日</span>${hh}<span class="text-[11px] font-semibold text-slate-400 mx-0.5">時間</span>${mm}<span class="text-[11px] font-semibold text-slate-400 mx-0.5">分</span>${ss}<span class="text-[11px] font-semibold text-slate-400 ml-0.5">秒</span>`;
     }
 
     function formatSecondsToMmss(totalSec) {
