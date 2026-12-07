@@ -43,6 +43,9 @@
     }
 
     .live-dot {
+      animation: pulse-dot 1.4s infinite ease-in-out;
+    }
+
     .key-btn:active,
     .key-btn.key-pressed {
       transform: scale(0.95);
@@ -54,21 +57,17 @@
 <body class="flex flex-col items-center justify-start px-2.5 pt-2.5 pb-6">
 
   <!-- トースト通知 -->
-  <div id="toast" class="fixed top-3 left-1/2 -translate-x-1/2 -translate-y-20 bg-sky-400 text-slate-950 font-extrabold text-xs px-4 py-2 rounded-full shadow-lg transition-transform duration-200 z-50 pointer-events-none">
+  <div id="toast" class="fixed top-3 left-1/2 -translate-x-1/2 -translate-y-20 bg-sky-400 text-slate-950 font-extrabold text-xs px-4 py-2 rounded-full shadow-lg transition-transform duration-200 z-50 pointer-events-none whitespace-nowrap">
     コピーしました
   </div>
 
-  <div class="w-full max-w-[460px] flex flex-col gap-2.5">
+  <div class="w-full max-w-[480px] flex flex-col gap-2.5">
 
     <!-- 1. トップヘッダー -->
-    <header class="flex justify-between items-center px-0.5">
+    <header class="flex justify-between items-center px-1">
       <div class="flex items-center gap-2">
-        <span class="bg-gradient-to-br from-sky-500 to-cyan-300 text-slate-950 text-[10px] font-black px-1.5 py-0.5 rounded-md tracking-wider shadow-sm">
-          WOS
-        </span>
-        <h1 class="text-sm sm:text-base font-extrabold tracking-tight text-slate-100">
-          ホワサバ 着弾タイマー
-        </h1>
+        <span class="bg-sky-400 text-slate-950 font-black text-[11px] px-2 py-0.5 rounded-md tracking-wider">WOS</span>
+        <h1 class="text-base sm:text-lg font-extrabold tracking-tight text-white">ホワサバ 着弾タイマー</h1>
       </div>
 
       <button id="audioToggleBtn" onclick="toggleAudio()" class="flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold border border-slate-700 bg-slate-800/90 text-slate-400 transition-all active:scale-95">
@@ -77,44 +76,63 @@
       </button>
     </header>
 
-    <!-- 2. リアルタイムUTC & JST時計パネル -->
-    <section class="bg-gradient-to-br from-slate-900 to-slate-950 border border-slate-800 rounded-2xl px-3.5 py-2.5 flex justify-between items-center shadow-md">
-      <div class="flex flex-col">
-        <div class="flex items-center gap-1.5 text-[11px] font-bold text-sky-400 tracking-wider">
-          <span class="w-2 h-2 rounded-full bg-emerald-400 live-dot inline-block"></span>
+    <!-- 2. サーバー時刻 (UTC) & 日本時間 (JST) バー -->
+    <section class="bg-slate-900/90 border border-slate-800 rounded-2xl px-3.5 py-2.5 flex justify-between items-center shadow-sm">
+      <div>
+        <div class="flex items-center gap-1.5 text-[10px] font-bold text-sky-400 tracking-wider">
+          <span class="w-2 h-2 rounded-full bg-emerald-400 live-dot"></span>
           <span>SERVER TIME (UTC)</span>
         </div>
-        <div id="utcClock" class="font-mono-num text-3xl sm:text-4xl font-extrabold text-white tracking-wider leading-tight mt-0.5">
-          00:00:00
+        <div id="utcClock" class="font-mono-num text-2xl sm:text-3xl font-extrabold text-white tracking-wider leading-tight mt-0.5">
+          --:--:--
         </div>
       </div>
 
-      <div class="flex flex-col items-end">
-        <span class="text-[10px] font-semibold text-slate-400">日本時間 (JST)</span>
-        <span id="jstClock" class="font-mono-num text-sm font-bold text-slate-300 mt-0.5">
-          00:00:00
-        </span>
+      <div class="text-right">
+        <div class="text-[10px] font-bold text-slate-400">日本時間 (JST)</div>
+        <div id="jstClock" class="font-mono-num text-sm sm:text-base font-bold text-slate-300 mt-0.5">
+          --:--:--
+        </div>
       </div>
     </section>
 
-    <!-- 3. 3モード切替タブ -->
-    <nav class="grid grid-cols-3 bg-slate-950 border border-slate-800 rounded-xl p-1 gap-1">
-      <button id="modeBtnRally" onclick="switchMode('rally')" class="py-2 px-1 rounded-lg text-xs font-extrabold transition-all bg-sky-400 text-slate-950 shadow">
+    <!-- 3. 4モード切替タブ -->
+    <nav class="grid grid-cols-4 bg-slate-950 border border-slate-800 rounded-xl p-1 gap-1">
+      <button id="modeBtnRally" onclick="switchMode('rally')" class="py-2 px-0.5 rounded-lg text-[11px] sm:text-xs font-extrabold transition-all bg-sky-400 text-slate-950 shadow">
         ① 差し込み
       </button>
-      <button id="modeBtnTarget" onclick="switchMode('target')" class="py-2 px-1 rounded-lg text-xs font-extrabold transition-all text-slate-400 hover:text-slate-200">
+      <button id="modeBtnTarget" onclick="switchMode('target')" class="py-2 px-0.5 rounded-lg text-[11px] sm:text-xs font-extrabold transition-all text-slate-400 hover:text-slate-200">
         ② 着弾時刻指定
       </button>
-      <button id="modeBtnAround" onclick="switchMode('around')" class="py-2 px-1 rounded-lg text-xs font-extrabold transition-all text-slate-400 hover:text-slate-200">
+      <button id="modeBtnAround" onclick="switchMode('around')" class="py-2 px-0.5 rounded-lg text-[11px] sm:text-xs font-extrabold transition-all text-slate-400 hover:text-slate-200">
         ③ 敵行軍の前後
+      </button>
+      <button id="modeBtnCalc" onclick="switchMode('calc')" class="py-2 px-0.5 rounded-lg text-[11px] sm:text-xs font-extrabold transition-all text-slate-400 hover:text-slate-200">
+        ④ 時間計算
       </button>
     </nav>
 
     <!-- 4. 入力ボックス群（動的描画） -->
     <section id="inputsContainer" class="grid grid-cols-3 gap-1.5"></section>
 
-    <!-- 5. 着弾ズレ調整（オフセット）バー -->
-    <section class="bg-slate-900/90 border border-slate-800 rounded-xl px-2.5 py-1.5 flex items-center justify-between gap-2">
+    <!-- 4.5 モード別クイック補助バー（②着弾時刻指定／④時間計算用） -->
+    <section id="quickHelperBar" class="hidden flex items-center justify-between gap-1.5 bg-slate-900/80 border border-slate-800 rounded-xl px-2.5 py-1.5">
+      <span class="text-[10px] font-bold text-slate-400">クイック入力</span>
+      <div class="flex items-center gap-1.5">
+        <button onclick="appendDoubleZero()" class="bg-slate-800 hover:bg-slate-700 border border-slate-700 text-sky-300 font-bold text-[11px] px-2.5 py-1 rounded-lg transition-all active:scale-95">
+          +00秒
+        </button>
+        <button onclick="fillCurrentUtcToBase()" class="bg-slate-800 hover:bg-slate-700 border border-slate-700 text-emerald-300 font-bold text-[11px] px-2.5 py-1 rounded-lg transition-all active:scale-95">
+          ⏱ 現在UTCをセット
+        </button>
+        <button onclick="resetAllCurrentMode()" class="bg-slate-800 hover:bg-slate-700 border border-slate-700 text-rose-300 font-bold text-[11px] px-2.5 py-1 rounded-lg transition-all active:scale-95">
+          リセット
+        </button>
+      </div>
+    </section>
+
+    <!-- 5. 着弾ズレ調整（オフセット）バー（①〜③モード用） -->
+    <section id="offsetBar" class="bg-slate-900/90 border border-slate-800 rounded-xl px-2.5 py-1.5 flex items-center justify-between gap-2">
       <div class="flex flex-col min-w-[78px]">
         <span class="text-[10px] font-bold text-slate-400">着弾ズレ調整</span>
         <span id="offsetBadge" class="text-xs font-extrabold text-sky-400">同時 (0秒)</span>
@@ -129,8 +147,8 @@
       </div>
     </section>
 
-    <!-- 6. 計算結果＆同時着弾カウントダウンカード -->
-    <section class="bg-slate-900 border border-slate-800 rounded-2xl p-3 flex flex-col gap-2 shadow-md">
+    <!-- 6. 計算結果＆同時着弾カウントダウンカード（①〜③モード用） -->
+    <section id="timerResultCard" class="bg-slate-900 border border-slate-800 rounded-2xl p-3 flex flex-col gap-2 shadow-md">
       <!-- 目標着弾時刻 -->
       <div class="flex justify-between items-center">
         <div>
@@ -171,6 +189,61 @@
       </div>
     </section>
 
+    <!-- 6.5 ④ 時間計算 結果カード（前・後をUTC＆JST併記で同時表示） -->
+    <section id="calcResultCard" class="hidden bg-slate-900 border border-slate-800 rounded-2xl p-3 flex flex-col gap-2 shadow-md">
+      <!-- マイナス（前）結果 -->
+      <div class="bg-slate-950/90 border border-slate-800 rounded-xl p-2.5 flex justify-between items-center gap-2">
+        <div class="flex flex-col gap-1">
+          <div class="flex items-center gap-1.5">
+            <span class="bg-rose-500/20 text-rose-300 border border-rose-500/40 text-[10px] font-extrabold px-1.5 py-0.5 rounded">
+              マイナス（前）
+            </span>
+            <span id="calcDeltaLabelMinus" class="text-[11px] font-bold text-slate-400">0時間0分0秒前</span>
+          </div>
+          <div class="flex flex-wrap items-baseline gap-x-3 gap-y-0.5 mt-0.5">
+            <div class="flex items-baseline gap-1">
+              <span class="text-[10px] font-bold text-sky-400">UTC</span>
+              <span id="calcMinusUtc" class="font-mono-num text-base sm:text-lg font-extrabold text-white">当日 00:00:00</span>
+            </div>
+            <div class="flex items-baseline gap-1">
+              <span class="text-[10px] font-bold text-amber-400">JST</span>
+              <span id="calcMinusJst" class="font-mono-num text-sm sm:text-base font-bold text-slate-300">当日 09:00:00</span>
+            </div>
+          </div>
+        </div>
+
+        <button onclick="copyCalcResult('minus')" class="bg-slate-800 hover:bg-slate-700 border border-slate-700 text-sky-300 font-extrabold text-xs px-2.5 py-2 rounded-xl shrink-0 transition-all active:scale-95">
+          📋 コピー
+        </button>
+      </div>
+
+      <!-- プラス（後）結果 -->
+      <div class="bg-slate-950/90 border border-slate-800 rounded-xl p-2.5 flex justify-between items-center gap-2">
+        <div class="flex flex-col gap-1">
+          <div class="flex items-center gap-1.5">
+            <span class="bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 text-[10px] font-extrabold px-1.5 py-0.5 rounded">
+              プラス（後）
+            </span>
+            <span id="calcDeltaLabelPlus" class="text-[11px] font-bold text-slate-400">0時間0分0秒後</span>
+          </div>
+          <div class="flex flex-wrap items-baseline gap-x-3 gap-y-0.5 mt-0.5">
+            <div class="flex items-baseline gap-1">
+              <span class="text-[10px] font-bold text-sky-400">UTC</span>
+              <span id="calcPlusUtc" class="font-mono-num text-base sm:text-lg font-extrabold text-white">当日 00:00:00</span>
+            </div>
+            <div class="flex items-baseline gap-1">
+              <span class="text-[10px] font-bold text-amber-400">JST</span>
+              <span id="calcPlusJst" class="font-mono-num text-sm sm:text-base font-bold text-slate-300">当日 09:00:00</span>
+            </div>
+          </div>
+        </div>
+
+        <button onclick="copyCalcResult('plus')" class="bg-slate-800 hover:bg-slate-700 border border-slate-700 text-sky-300 font-extrabold text-xs px-2.5 py-2 rounded-xl shrink-0 transition-all active:scale-95">
+          📋 コピー
+        </button>
+      </div>
+    </section>
+
     <!-- 7. 電卓式カスタムテンキー -->
     <section class="grid grid-cols-3 gap-1.5 pt-0.5">
       <button id="key-1" onclick="pressDigit('1')" class="key-btn bg-slate-800/95 border border-slate-700/70 rounded-xl py-2.5 text-xl font-bold text-white shadow transition-transform">1</button>
@@ -191,51 +264,60 @@
     <footer class="hidden sm:flex flex-wrap justify-center items-center gap-x-3 gap-y-1 text-[11px] text-slate-400 bg-slate-900/70 border border-slate-800/80 rounded-xl px-3 py-2">
       <span><kbd class="bg-slate-800 text-slate-200 px-1.5 py-0.5 rounded border border-slate-700 font-mono-num">0-9</kbd> 入力</span>
       <span><kbd class="bg-slate-800 text-slate-200 px-1.5 py-0.5 rounded border border-slate-700 font-mono-num">Tab</kbd>/<kbd class="bg-slate-800 text-slate-200 px-1.5 py-0.5 rounded border border-slate-700 font-mono-num">←→</kbd> 欄移動</span>
-      <span><kbd class="bg-slate-800 text-slate-200 px-1.5 py-0.5 rounded border border-slate-700 font-mono-num">Enter</kbd> 確定/停止</span>
+      <span><kbd class="bg-slate-800 text-slate-200 px-1.5 py-0.5 rounded border border-slate-700 font-mono-num">Enter</kbd> 確定/停止(計算コピー)</span>
       <span><kbd class="bg-slate-800 text-slate-200 px-1.5 py-0.5 rounded border border-slate-700 font-mono-num">C</kbd>/<kbd class="bg-slate-800 text-slate-200 px-1.5 py-0.5 rounded border border-slate-700 font-mono-num">Esc</kbd> クリア</span>
     </footer>
 
   </div>
 
   <script>
-    // --- モード定義（使用頻度順） ---
+    // --- モード定義 ---
     const MODES = {
       rally: {
         colsClass: 'grid-cols-3',
         fields: [
           { key: 'rallyWait', label: '集結残り', type: 'mmss', maxLen: 4 },
-          { key: 'allyMarch', label: '敵行軍', type: 'mmss', maxLen: 4 },
+          { key: 'enemyMarch', label: '敵行軍', type: 'mmss', maxLen: 4 },
           { key: 'selfMarch', label: '自分行軍', type: 'mmss', maxLen: 4 }
         ]
       },
       target: {
         colsClass: 'grid-cols-2',
         fields: [
-          { key: 'targetUtc', label: '指定UTC (時分秒)', type: 'hhmmss', maxLen: 6 },
+          { key: 'targetUtc', label: '目標着弾 (UTC)', type: 'hhmmss', maxLen: 6 },
           { key: 'selfMarch', label: '自分行軍', type: 'mmss', maxLen: 4 }
         ]
       },
       around: {
         colsClass: 'grid-cols-2',
         fields: [
-          { key: 'enemyRemain', label: '敵の残り', type: 'mmss', maxLen: 4 },
+          { key: 'enemyRemain', label: '敵着弾まで', type: 'mmss', maxLen: 4 },
           { key: 'selfMarch', label: '自分行軍', type: 'mmss', maxLen: 4 }
+        ]
+      },
+      calc: {
+        colsClass: 'grid-cols-2',
+        fields: [
+          { key: 'calcBaseUtc', label: '基準時刻 (UTC)', type: 'hhmmss_ja', maxLen: 6 },
+          { key: 'calcDelta', label: '加減算時間', type: 'hhmmss_dur', maxLen: 6 }
         ]
       }
     };
 
     // --- アプリ状態管理 ---
-    let currentMode = 'rally'; // 'rally' | 'target' | 'around'
+    let currentMode = 'rally'; // 'rally' | 'target' | 'around' | 'calc'
     let activeField = 'rallyWait';
     let offsetSec = 0; // -2, -1, 0, 1, 2
 
     // 入力数字ストア（自分行軍はタブ切り替え時も保持）
     let digitsStore = {
       rallyWait: '',
-      allyMarch: '',
+      enemyMarch: '',
       targetUtc: '',
       enemyRemain: '',
-      selfMarch: ''
+      selfMarch: '',
+      calcBaseUtc: '',
+      calcDelta: ''
     };
 
     // ロック状態（確定した基準目標着弾UNIXミリ秒）
@@ -285,10 +367,14 @@
           return;
         }
 
-        // 4. 時刻確定 / カウント停止（Enter / NumpadEnter）
+        // 4. 時刻確定 / カウント停止（時間計算タブではプラス結果をコピー）
         if (e.key === 'Enter') {
           e.preventDefault();
-          toggleLockTimer();
+          if (currentMode === 'calc') {
+            copyCalcResult('plus');
+          } else {
+            toggleLockTimer();
+          }
           return;
         }
 
@@ -319,17 +405,26 @@
       const tabMap = {
         rally: 'modeBtnRally',
         target: 'modeBtnTarget',
-        around: 'modeBtnAround'
+        around: 'modeBtnAround',
+        calc: 'modeBtnCalc'
       };
 
       Object.keys(tabMap).forEach(key => {
         const btn = document.getElementById(tabMap[key]);
         if (key === mode) {
-          btn.className = 'py-2 px-1 rounded-lg text-xs font-extrabold transition-all bg-sky-400 text-slate-950 shadow';
+          btn.className = 'py-2 px-0.5 rounded-lg text-[11px] sm:text-xs font-extrabold transition-all bg-sky-400 text-slate-950 shadow';
         } else {
-          btn.className = 'py-2 px-1 rounded-lg text-xs font-extrabold transition-all text-slate-400 hover:text-slate-200';
+          btn.className = 'py-2 px-0.5 rounded-lg text-[11px] sm:text-xs font-extrabold transition-all text-slate-400 hover:text-slate-200';
         }
       });
+
+      const isCalc = (mode === 'calc');
+      const showQuickHelper = (mode === 'target' || mode === 'calc');
+
+      document.getElementById('quickHelperBar').classList.toggle('hidden', !showQuickHelper);
+      document.getElementById('offsetBar').classList.toggle('hidden', isCalc);
+      document.getElementById('timerResultCard').classList.toggle('hidden', isCalc);
+      document.getElementById('calcResultCard').classList.toggle('hidden', !isCalc);
 
       activeField = MODES[mode].fields[0].key;
       renderInputs();
@@ -339,6 +434,43 @@
     function selectField(fieldKey) {
       activeField = fieldKey;
       renderInputs();
+    }
+
+    // --- クイック補助アクション（+00秒 / 現在UTCセット） ---
+    function appendDoubleZero() {
+      if (isLocked) resetLock();
+      const fieldDef = MODES[currentMode].fields.find(f => f.key === activeField);
+      if (!fieldDef) return;
+
+      let current = digitsStore[activeField] || '';
+      if (current === '') return;
+
+      const remain = fieldDef.maxLen - current.length;
+      if (remain <= 0) return;
+
+      digitsStore[activeField] = current + '0'.repeat(Math.min(2, remain));
+      renderInputs();
+      tick();
+    }
+
+    function fillCurrentUtcToBase() {
+      if (isLocked) resetLock();
+      const now = new Date();
+      const hh = String(now.getUTCHours()).padStart(2, '0');
+      const mm = String(now.getUTCMinutes()).padStart(2, '0');
+      const ss = String(now.getUTCSeconds()).padStart(2, '0');
+      const raw = `${hh}${mm}${ss}`.replace(/^0+/, '') || '0';
+
+      if (currentMode === 'target') {
+        digitsStore.targetUtc = raw === '0' ? '' : raw;
+        activeField = 'targetUtc';
+      } else if (currentMode === 'calc') {
+        digitsStore.calcBaseUtc = raw === '0' ? '' : raw;
+        activeField = 'calcBaseUtc';
+      }
+      renderInputs();
+      tick();
+      showToast(`現在UTC (${hh}:${mm}:${ss}) をセットしました`);
     }
 
     // --- オフセット（着弾ズレ調整） ---
@@ -392,9 +524,16 @@
 
       container.innerHTML = config.fields.map(f => {
         const isSelected = (activeField === f.key);
-        const valHtml = f.type === 'hhmmss'
-          ? formatHmsHtml(digitsStore[f.key])
-          : formatMmssHtml(digitsStore[f.key]);
+        let valHtml = '';
+        if (f.type === 'hhmmss') {
+          valHtml = formatHmsHtml(digitsStore[f.key]);
+        } else if (f.type === 'hhmmss_ja') {
+          valHtml = formatHmsJaHtml(digitsStore[f.key], '時', '分', '秒');
+        } else if (f.type === 'hhmmss_dur') {
+          valHtml = formatHmsJaHtml(digitsStore[f.key], '時間', '分', '秒');
+        } else {
+          valHtml = formatMmssHtml(digitsStore[f.key]);
+        }
 
         const borderClass = isSelected
           ? 'bg-sky-950/60 border-sky-400 shadow-[0_0_12px_rgba(56,189,248,0.25)]'
@@ -407,7 +546,7 @@
               <span>${f.label}</span>
               <span class="text-[9px]">${isSelected ? '●' : ''}</span>
             </div>
-            <div class="font-mono-num text-lg sm:text-xl font-extrabold text-white tracking-tight">
+            <div class="font-mono-num text-base sm:text-xl font-extrabold text-white tracking-tight">
               ${valHtml}
             </div>
           </div>
@@ -424,6 +563,12 @@
       document.getElementById('utcClock').textContent = formatUtc(now);
       document.getElementById('jstClock').textContent = formatJst(now);
 
+      // ④ 時間計算モードの場合は専用計算を実行
+      if (currentMode === 'calc') {
+        updateTimeCalculator();
+        return;
+      }
+
       // 2. 基準目標着弾時刻（オフセット0秒時点）の算出
       const selfSec = parseMmssToSeconds(digitsStore.selfMarch);
       let baseTargetMs = null;
@@ -434,7 +579,7 @@
         hasValidTarget = true;
       } else {
         if (currentMode === 'rally') {
-          const totalWait = parseMmssToSeconds(digitsStore.rallyWait) + parseMmssToSeconds(digitsStore.allyMarch);
+          const totalWait = parseMmssToSeconds(digitsStore.rallyWait) + parseMmssToSeconds(digitsStore.enemyMarch);
           baseTargetMs = nowMs + totalWait * 1000;
           hasValidTarget = totalWait > 0;
         } else if (currentMode === 'target') {
@@ -511,7 +656,14 @@
 
             const isCounting = isLocked || (currentMode === 'target' && hasValidTarget);
             cdStatus.textContent = isCounting ? '出発まであと' : '出発まであと（仮計算）';
-            cdTimer.textContent = `${formatSecondsToMmss(remainSec)} (${remainSec}秒)`;
+
+            if (diffMs <= 5000) {
+              // 残り5.0秒以下は0.1秒（100ms）単位で表示してリズムを取りやすくする
+              const secTenth = Math.max(0, diffMs / 1000).toFixed(1);
+              cdTimer.textContent = `${formatSecondsToMmss(remainSec)} (${secTenth}秒)`;
+            } else {
+              cdTimer.textContent = `${formatSecondsToMmss(remainSec)} (${remainSec}秒)`;
+            }
 
             if (isLocked) {
               triggerVoiceOrBeep(remainSec);
@@ -522,6 +674,76 @@
         syncPanel.classList.add('hidden');
         document.getElementById('targetLabel').textContent = '敵の着弾・帰還 (UTC)';
       }
+    }
+
+    // --- ④ 時間計算モードロジック ---
+    function updateTimeCalculator() {
+      const basePadded = (digitsStore.calcBaseUtc || '').padStart(6, '0');
+      const baseH = Math.min(23, parseInt(basePadded.slice(0, 2), 10));
+      const baseM = Math.min(59, parseInt(basePadded.slice(2, 4), 10));
+      const baseS = Math.min(59, parseInt(basePadded.slice(4, 6), 10));
+      const baseTotalSec = baseH * 3600 + baseM * 60 + baseS;
+
+      const deltaPadded = (digitsStore.calcDelta || '').padStart(6, '0');
+      const dH = parseInt(deltaPadded.slice(0, 2), 10);
+      const dM = parseInt(deltaPadded.slice(2, 4), 10);
+      const dS = parseInt(deltaPadded.slice(4, 6), 10);
+      const deltaTotalSec = dH * 3600 + dM * 60 + dS;
+
+      document.getElementById('calcDeltaLabelMinus').textContent = `${dH}時間${dM}分${dS}秒前`;
+      document.getElementById('calcDeltaLabelPlus').textContent = `${dH}時間${dM}分${dS}秒後`;
+
+      // UTC基準（0:00〜23:59を当日[day=0]とする）
+      const minusUtcSec = baseTotalSec - deltaTotalSec;
+      const plusUtcSec = baseTotalSec + deltaTotalSec;
+      document.getElementById('calcMinusUtc').textContent = formatDayOffsetTime(minusUtcSec);
+      document.getElementById('calcPlusUtc').textContent = formatDayOffsetTime(plusUtcSec);
+
+      // JST基準（基準UTCをJSTに変換した日を当日[day=0]とする）
+      const baseJstSec = baseTotalSec + 9 * 3600;
+      const baseJstDay = Math.floor(baseJstSec / 86400);
+      const minusJstSec = baseJstSec - deltaTotalSec;
+      const plusJstSec = baseJstSec + deltaTotalSec;
+      document.getElementById('calcMinusJst').textContent = formatDayOffsetTime(minusJstSec, baseJstDay);
+      document.getElementById('calcPlusJst').textContent = formatDayOffsetTime(plusJstSec, baseJstDay);
+    }
+
+    function formatDayOffsetTime(totalSecondsFromAnchor, anchorDayIndex = 0) {
+      const dayIndex = Math.floor(totalSecondsFromAnchor / 86400);
+      const dayDiff = dayIndex - anchorDayIndex;
+      const secInDay = ((totalSecondsFromAnchor % 86400) + 86400) % 86400;
+
+      const hh = String(Math.floor(secInDay / 3600)).padStart(2, '0');
+      const mm = String(Math.floor((secInDay % 3600) / 60)).padStart(2, '0');
+      const ss = String(secInDay % 60).padStart(2, '0');
+
+      let dayLabel = '当日';
+      if (dayDiff === -1) dayLabel = '前日';
+      else if (dayDiff < -1) dayLabel = `${Math.abs(dayDiff)}日前`;
+      else if (dayDiff === 1) dayLabel = '翌日';
+      else if (dayDiff > 1) dayLabel = `${dayDiff}日後`;
+
+      return `${dayLabel} ${hh}:${mm}:${ss}`;
+    }
+
+    function copyCalcResult(direction) {
+      const utcText = document.getElementById(direction === 'minus' ? 'calcMinusUtc' : 'calcPlusUtc').textContent;
+      const jstText = document.getElementById(direction === 'minus' ? 'calcMinusJst' : 'calcPlusJst').textContent;
+      const copyStr = `${utcText} (UTC) / ${jstText} (JST)`;
+
+      const textarea = document.createElement('textarea');
+      textarea.value = copyStr;
+      textarea.style.position = 'fixed';
+      textarea.style.opacity = '0';
+      document.body.appendChild(textarea);
+      textarea.select();
+      try {
+        document.execCommand('copy');
+        showToast(`「${copyStr}」をコピーしました`);
+      } catch (err) {
+        showToast('コピーに失敗しました');
+      }
+      document.body.removeChild(textarea);
     }
 
     // --- 指定UTC (HHMMSS) から UNIXミリ秒を算出（日跨ぎ自動対応） ---
@@ -619,11 +841,11 @@
       } else if (sec === 10) {
         speakText('10秒前');
       } else if (sec >= 1 && sec <= 5) {
+        // ラスト5秒は遅延のないビープ音のみ（カウントリズムを邪魔しない）
         playBeep(820, 0.11);
-        speakText(String(sec));
       } else if (sec === 0) {
+        // 出発瞬間は高音のビープ音＋画面フラッシュのみ
         playBeep(1150, 0.45);
-        speakText('出発！');
         triggerLaunchFlash();
       }
     }
@@ -676,7 +898,7 @@
       let baseTargetMs = null;
 
       if (currentMode === 'rally') {
-        const totalWait = parseMmssToSeconds(digitsStore.rallyWait) + parseMmssToSeconds(digitsStore.allyMarch);
+        const totalWait = parseMmssToSeconds(digitsStore.rallyWait) + parseMmssToSeconds(digitsStore.enemyMarch);
         if (totalWait === 0) {
           showToast('集結残りまたは敵行軍を入力してください');
           return;
@@ -685,13 +907,13 @@
       } else if (currentMode === 'target') {
         baseTargetMs = parseTargetUtcToMs(digitsStore.targetUtc, now);
         if (baseTargetMs === null) {
-          showToast('指定UTCを入力してください');
+          showToast('目標着弾(UTC)を入力してください');
           return;
         }
       } else if (currentMode === 'around') {
         const enemySec = parseMmssToSeconds(digitsStore.enemyRemain);
         if (enemySec === 0) {
-          showToast('敵の残り時間を入力してください');
+          showToast('敵着弾までの時間を入力してください');
           return;
         }
         baseTargetMs = nowMs + enemySec * 1000;
@@ -724,7 +946,9 @@
       MODES[currentMode].fields.forEach(f => {
         digitsStore[f.key] = '';
       });
-      setOffset(0);
+      if (currentMode !== 'calc') {
+        setOffset(0);
+      }
       activeField = MODES[currentMode].fields[0].key;
       renderInputs();
       tick();
@@ -784,6 +1008,14 @@
       const mm = padded.slice(2, 4);
       const ss = padded.slice(4, 6);
       return `${hh}<span class="text-xs font-semibold text-slate-400 mx-0.5">:</span>${mm}<span class="text-xs font-semibold text-slate-400 mx-0.5">:</span>${ss}`;
+    }
+
+    function formatHmsJaHtml(digits, u1, u2, u3) {
+      const padded = (digits || '').padStart(6, '0');
+      const hh = padded.slice(0, 2);
+      const mm = padded.slice(2, 4);
+      const ss = padded.slice(4, 6);
+      return `${hh}<span class="text-[11px] font-semibold text-slate-400 mx-0.5">${u1}</span>${mm}<span class="text-[11px] font-semibold text-slate-400 mx-0.5">${u2}</span>${ss}<span class="text-[11px] font-semibold text-slate-400 ml-0.5">${u3}</span>`;
     }
 
     function formatSecondsToMmss(totalSec) {
