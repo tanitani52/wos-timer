@@ -514,7 +514,7 @@
 
     function fillCurrentUtcToBase() {
       if (isLocked) resetLock();
-      const now = new Date();
+      const now = new Date(Date.now() + clockSkewSec * 1000);
       const hh = String(now.getUTCHours()).padStart(2, '0');
       const mm = String(now.getUTCMinutes()).padStart(2, '0');
       const ss = String(now.getUTCSeconds()).padStart(2, '0');
@@ -953,8 +953,8 @@
         return;
       }
 
-      const now = new Date();
-      const nowMs = now.getTime();
+      const nowMs = Date.now() + clockSkewSec * 1000;
+      const now = new Date(nowMs);
       let baseTargetMs = null;
 
       if (currentMode === 'rally') {
