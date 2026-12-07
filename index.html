@@ -204,7 +204,7 @@
         colsClass: 'grid-cols-3',
         fields: [
           { key: 'rallyWait', label: '集結残り', type: 'mmss', maxLen: 4 },
-          { key: 'allyMarch', label: '味方行軍', type: 'mmss', maxLen: 4 },
+          { key: 'allyMarch', label: '敵行軍', type: 'mmss', maxLen: 4 },
           { key: 'selfMarch', label: '自分行軍', type: 'mmss', maxLen: 4 }
         ]
       },
@@ -678,7 +678,7 @@
       if (currentMode === 'rally') {
         const totalWait = parseMmssToSeconds(digitsStore.rallyWait) + parseMmssToSeconds(digitsStore.allyMarch);
         if (totalWait === 0) {
-          showToast('集結残りまたは味方行軍を入力してください');
+          showToast('集結残りまたは敵行軍を入力してください');
           return;
         }
         baseTargetMs = nowMs + totalWait * 1000;
